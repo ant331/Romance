@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RTV Inventory Hub | Transfers</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="supabase-client.js"></script>
+    <style>
+        /* (Same styles as before) */
+        :root {
+            --primary: #2563eb;
+            --primary-dark: #1d4ed8;
+            --secondary: #64748b;
+            --success: #10b981;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+            --light: #f8fafc;
+            --dark: #1e293b;
+            --card-bg: #ffffff;
+            --border: #e2e8f0;
+            --sidebar-width: 260px;
+            --border-radius: 12px;
+            --shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            --transition: all 0.3s ease;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body { background-color: #f1f5f9; color: #334155; line-height: 1.6; }
+        .app-container { display: flex; min-height: 100vh; }
+
+        .sidebar { width: var(--sidebar-width); background: var(--dark); color: white; height: 100vh; position: fixed; overflow-y: auto; z-index: 1000; }
+        .sidebar-header { padding: 1.5rem 1rem; border-bottom: 1px solid rgba(255, 255, 255, 0.1); display: flex; align-items: center; gap: 0.75rem; }
+        .sidebar-logo { height: 40px; width: 40px; object-fit: contain; }
+        .sidebar-header h2 { font-size: 1.25rem; font-weight: 600; }
+        .sidebar-menu { padding: 1rem 0; }
+        .menu-item { display: flex; align-items: center; padding: 0.75rem 1.5rem; color: #cbd5e1; text-decoration: none; transition: var(--transition); gap: 0.75rem; }
+        .menu-item:hover, .menu-item.active { background: rgba(255, 255, 255, 0.1); color: white; }
+        .menu-item i { width: 20px; text-align: center; }
+
+        .main-content { flex: 1; margin-left: var(--sidebar-width); padding: 1.5rem; }
+
+        .header { background: white; padding: 1rem 1.5rem; border-radius: var(--border-radius); box-shadow: var(--shadow); margin-bottom: 1.5rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; }
+        .header-title h1 { font-size: 1.75rem; font-weight: 700; color: var(--dark); }
+        .header-title p { color: var(--secondary); font-size: 0.9rem; }
+        .header-right { display: flex; align-items: center; gap: 1.5rem; }
+        .user-profile { display: flex; align-items: center; gap: 0.75rem; }
+        .avatar { width: 40px; height: 40px; border-radius: 50%; background: var(--primary); color: white; display: flex; align-items: center; justify-content: center; font-weight: 600; }
+
+        .card { background: var(--card-bg); border-radius: var(--border-radius); box-shadow: var(--shadow); overflow: hidden; margin-bottom: 1.5rem; }
+        .card-header { padding: 1.25rem 1.5rem; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+        .card-header h2 { font-size: 1.1rem; font-weight: 600; color: var(--dark); }
+        .card-body { padding: 1.5rem; }
+
+        .btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; padding: 0.6rem 1.2rem; border-radius: 8px; font-weight: 500; cursor: pointer; transition: var(--transition); border: none; font-size: 0.9rem; }
+        .btn-primary { background: var(--primary); color: white; }
+        .btn-primary:hover:not(:disabled) { background: var(--primary-dark); }
+        .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+        .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--secondary); }
+
+        .form-group { margin-bottom: 1rem; }
+        .form-group label { display: block; margin-bottom: 0.5rem; font-weight: 500; color: var(--dark); }
+        .form-control { width: 100%; padding: 0.75rem; border: 1px solid var(--border); border-radius: 8px; font-size: 0.95rem; }
+
+        .table-responsive { overflow-x: auto; max-height: 400px; overflow-y: auto; }
+        .inventory-table { width: 100%; border-collapse: collapse; background: white; border-radius: var(--border-radius); overflow: hidden; }
+        .inventory-table thead th { text-align: left; padding: 1rem 1.25rem; background: var(--light); color: var(--secondary); font-weight: 600; position: sticky; top: 0; z-index: 10; border-bottom: 2px solid var(--border); }
+        .inventory-table td { padding: 1rem 1.25rem; border-bottom: 1px solid var(--border); font-size: 0.9rem; }
+        .badge { padding: 0.35em 0.65em; font-size: 0.75em; font-weight: 600; border-radius: 0.375rem; }
+        .status-pending-transfer { color: #9a3412; background-color: #ffedd5; }
+
+        .transfer-grid { display: grid; grid-template-columns: 1fr 350px; gap: 1.5rem; }
+        @media (max-width: 1024px) { .transfer-grid { grid-template-columns: 1fr; } }
+        #selected-count { font-weight: 600; color: var(--primary); margin-bottom: 1rem; }
+
+        .notification { position: fixed; bottom: 20px; right: 20px; background-color: #333; color: white; padding: 15px 25px; border-radius: var(--border-radius); z-index: 2000; opacity: 0; visibility: hidden; transition: opacity 0.3s ease; }
+        .notification.show { opacity: 1; visibility: visible; }
+    </style>
+</head>
+<body>
+    <script>
+        (function() {
+            const loggedInUser = JSON.parse(sessionStorage.getItem('loggedInUser'));
+            if (!loggedInUser || loggedInUser.role !== 'admin') {
+                window.location.href = 'login.html';
+            }
+        })();
+    </script>
+
+    <div class="app-container">
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <img src="logo.jpg" alt="RTV Logo" class="sidebar-logo">
+                <h2>RTV Hub</h2>
+            </div>
+            <nav class="sidebar-menu">
+                <a href="index.html" class="menu-item"><i class="fas fa-home"></i><span>Dashboard</span></a>
+                <a href="inventory.html" class="menu-item"><i class="fas fa-list"></i><span>Inventory</span></a>
+                <a href="supervisor.html" class="menu-item"><i class="fas fa-user-shield"></i><span>Supervisor</span></a>
+                <a href="field_office.html" class="menu-item"><i class="fas fa-warehouse"></i><span>Field Office</span></a>
+                <a href="transfers.html" class="menu-item active"><i class="fas fa-exchange-alt"></i><span>Transfers</span></a>
+                <a href="reports.html" class="menu-item"><i class="fas fa-chart-bar"></i><span>Reports</span></a>
+                <a href="settings.html" class="menu-item"><i class="fas fa-cog"></i><span>Settings</span></a>
+            </nav>
+        </aside>
+
+        <main class="main-content">
+            <header class="header">
+                <div class="header-title">
+                    <h1>Inventory Transfers</h1>
+                    <p>Moving Mbarara inventory to Field Districts</p>
+                </div>
+                <div class="header-right">
+                    <div class="user-profile">
+                        <div class="avatar" id="user-avatar">A</div>
+                        <div><div id="user-name">Admin</div><small>Administrator</small></div>
+                    </div>
+                    <button class="btn btn-outline" id="logout-btn"><i class="fas fa-sign-out-alt"></i> Logout</button>
+                </div>
+            </header>
+
+            <div class="transfer-grid">
+                <div class="card">
+                    <div class="card-header">
+                        <h2>Available in Mbarara</h2>
+                    </div>
+                    <div class="card-body">
+                        <div class="table-responsive">
+                            <table class="inventory-table">
+                                <thead>
+                                    <tr>
+                                        <th>Select</th>
+                                        <th>ID</th>
+                                        <th>Name</th>
+                                        <th>Category</th>
+                                        <th>Condition</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="available-items-tbody">
+                                    <tr><td colspan="5" style="text-align:center;">Loading...</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-header">
+                        <h2>Transfer Details</h2>
+                    </div>
+                    <div class="card-body">
+                        <div id="selected-count">0 items selected</div>
+                        <div class="form-group">
+                            <label for="district-select">Destination District *</label>
+                            <select id="district-select" class="form-control" required>
+                                <option value="">-- Select District --</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="activity-select">Activity (optional)</label>
+                            <select id="activity-select" class="form-control">
+                                <option value="">-- Not specified --</option>
+                                <option value="BHS">BHS</option>
+                                <option value="AHS">AHS</option>
+                                <option value="MAPPING">MAPPING</option>
+                            </select>
+                        </div>
+                        <button class="btn btn-primary" id="transfer-btn" style="width:100%;" disabled>
+                            <i class="fas fa-exchange-alt"></i> Initiate Transfer
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">
+                    <h2>Pending Transfers (Awaiting Approval)</h2>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="inventory-table">
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Name</th>
+                                    <th>Destination</th>
+                                    <th>Status</th>
+                                    <th>Date Initiated</th>
+                                </tr>
+                            </thead>
+                            <tbody id="pending-tbody">
+                                <tr><td colspan="5" style="text-align:center;">Loading...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <div id="notification-toast" class="notification"></div>
+
+    <script>
+        (function() {
+            const supabase = window.supabaseClient;
+            const user = JSON.parse(sessionStorage.getItem('loggedInUser'));
+
+            const availableTbody = document.getElementById('available-items-tbody');
+            const pendingTbody = document.getElementById('pending-tbody');
+            const districtSelect = document.getElementById('district-select');
+            const transferBtn = document.getElementById('transfer-btn');
+            const selectedCountSpan = document.getElementById('selected-count');
+
+            let allItems = [];
+            let selectedItems = new Set();
+
+            function showNotification(message, isError = false) {
+                const toast = document.getElementById('notification-toast');
+                toast.textContent = message;
+                toast.style.backgroundColor = isError ? '#ef4444' : '#333';
+                toast.classList.add('show');
+                setTimeout(() => toast.classList.remove('show'), 3000);
+            }
+
+            async function fetchData() {
+                try {
+                    // Fetch Districts
+                    const { data: dData } = await supabase.from('districts').select('name').order('name');
+                    districtSelect.innerHTML = '<option value="">-- Select District --</option>';
+                    dData?.filter(d => d.name.toLowerCase() !== 'mbarara').forEach(d => {
+                        const opt = document.createElement('option');
+                        opt.value = d.name; opt.textContent = d.name;
+                        districtSelect.appendChild(opt);
+                    });
+
+                    // Fetch Inventory
+                    const { data: iData, error } = await supabase.from('inventory').select('*');
+                    if (error) throw error;
+                    allItems = iData || [];
+                    renderTables();
+                } catch (err) {
+                    showNotification('Error loading data', true);
+                }
+            }
+
+            function renderTables() {
+                const available = allItems.filter(item => 
+                    (item.district || '').toLowerCase() === 'mbarara' && 
+                    (item.status || '').toLowerCase() !== 'pending-transfer'
+                );
+
+                availableTbody.innerHTML = available.length ? available.map(item => `
+                    <tr>
+                        <td><input type="checkbox" class="item-checkbox" data-id="${item.id}" ${selectedItems.has(item.id) ? 'checked' : ''}></td>
+                        <td>${item.id}</td>
+                        <td>${item.name || item.item_name}</td>
+                        <td>${item.category || 'N/A'}</td>
+                        <td>${item.condition || 'Good'}</td>
+                    </tr>
+                `).join('') : '<tr><td colspan="5" style="text-align:center;">No items found in Mbarara</td></tr>';
+
+                const pending = allItems.filter(item => (item.status || '').toLowerCase() === 'pending-transfer');
+                pendingTbody.innerHTML = pending.length ? pending.map(item => `
+                    <tr>
+                        <td>${item.id}</td>
+                        <td>${item.name || item.item_name}</td>
+                        <td>${item.district}</td>
+                        <td><span class="badge status-pending-transfer">PENDING</span></td>
+                        <td>${item.last_update || 'N/A'}</td>
+                    </tr>
+                `).join('') : '<tr><td colspan="5" style="text-align:center;">No pending transfers</td></tr>';
+            }
+
+            function updateSelectionUI() {
+                selectedCountSpan.textContent = `${selectedItems.size} item(s) selected`;
+                transferBtn.disabled = !(selectedItems.size > 0 && districtSelect.value);
+            }
+
+            // FINAL FIX: Include both last_update and updated_at to satisfy triggers
+            async function initiateTransfer() {
+                const destination = districtSelect.value;
+                transferBtn.disabled = true;
+                transferBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Processing...';
+
+                try {
+                    for (const id of selectedItems) {
+                        const { error } = await supabase
+                            .from('inventory')
+                            .update({
+                                status: 'pending-transfer',
+                                district: destination,
+                                last_update: new Date().toLocaleDateString(),   // UI date
+                                updated_at: new Date().toISOString()            // ISO timestamp for potential triggers
+                            })
+                            .eq('id', id);
+
+                        if (error) throw error;
+
+                        if (window.api && window.api.logMovement) {
+                            await window.api.logMovement(id, 'transfer_initiated', `Transfer to ${destination} started by Admin`);
+                        }
+                    }
+                    
+                    showNotification('Transfer initiated successfully');
+                    selectedItems.clear();
+                    await fetchData(); // Refresh the tables
+                    
+                } catch (err) {
+                    console.error('Transfer Error:', err);
+                    showNotification('Transfer failed: ' + (err.message || 'Check console for details'), true);
+                } finally {
+                    transferBtn.innerHTML = '<i class="fas fa-exchange-alt"></i> Initiate Transfer';
+                    updateSelectionUI();
+                }
+            }
+
+            document.getElementById('logout-btn').addEventListener('click', () => {
+                sessionStorage.removeItem('loggedInUser');
+                window.location.href = 'login.html';
+            });
+
+            availableTbody.addEventListener('change', (e) => {
+                if (e.target.classList.contains('item-checkbox')) {
+                    const id = e.target.dataset.id;
+                    e.target.checked ? selectedItems.add(id) : selectedItems.delete(id);
+                    updateSelectionUI();
+                }
+            });
+
+            districtSelect.addEventListener('change', updateSelectionUI);
+            transferBtn.addEventListener('click', initiateTransfer);
+
+            fetchData();
+            if (user) document.getElementById('user-name').textContent = user.username;
+        })();
+    </script>
+</body>
+</html>

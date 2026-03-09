@@ -1,0 +1,851 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RTV Inventory Hub | Inventory Management</title>
+
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="supabase-client.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/papaparse@5.3.0/papaparse.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
+    <style>
+        /* ---------- VARIABLES & RESET ---------- */
+        :root {
+            --primary: #2563eb;
+            --primary-dark: #1d4ed8;
+            --secondary: #64748b;
+            --success: #10b981;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+            --light: #f8fafc;
+            --dark: #1e293b;
+            --card-bg: #ffffff;
+            --border: #e2e8f0;
+            --sidebar-width: 260px;
+            --border-radius: 12px;
+            --shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            --transition: all 0.3s ease;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body { background-color: #f1f5f9; color: #334155; line-height: 1.6; }
+        .app-container { display: flex; min-height: 100vh; }
+
+        /* Sidebar */
+        .sidebar {
+            width: var(--sidebar-width);
+            background: var(--dark);
+            color: white;
+            height: 100vh;
+            position: fixed;
+            overflow-y: auto;
+            z-index: 1000;
+        }
+        .sidebar-header {
+            padding: 1.5rem 1rem;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+        .sidebar-logo {
+            height: 40px;
+            width: 40px;
+            object-fit: contain;
+        }
+        .sidebar-header h2 { font-size: 1.25rem; font-weight: 600; }
+        .sidebar-menu { padding: 1rem 0; }
+        .menu-item {
+            display: flex;
+            align-items: center;
+            padding: 0.75rem 1.5rem;
+            color: #cbd5e1;
+            text-decoration: none;
+            transition: var(--transition);
+            gap: 0.75rem;
+        }
+        .menu-item:hover, .menu-item.active { background: rgba(255,255,255,0.1); color: white; }
+        .menu-item i { width: 20px; text-align: center; }
+
+        /* Main Content */
+        .main-content {
+            flex: 1;
+            margin-left: var(--sidebar-width);
+            padding: 1.5rem;
+        }
+
+        /* Header */
+        .header {
+            background: white;
+            padding: 1rem 1.5rem;
+            border-radius: var(--border-radius);
+            box-shadow: var(--shadow);
+            margin-bottom: 1.5rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+        .header-title h1 { font-size: 1.75rem; font-weight: 700; color: var(--dark); }
+        .header-title p { color: var(--secondary); font-size: 0.9rem; }
+        .header-right { display: flex; align-items: center; gap: 1.5rem; }
+        .user-profile { display: flex; align-items: center; gap: 0.75rem; }
+        .avatar {
+            width: 40px; height: 40px; border-radius: 50%; background: var(--primary);
+            color: white; display: flex; align-items: center; justify-content: center; font-weight: 600;
+        }
+
+        /* Controls */
+        .controls-wrapper {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1.5rem;
+            flex-wrap: wrap;
+            gap: 1rem;
+        }
+        .search-bar {
+            display: flex;
+            align-items: center;
+            background: var(--card-bg);
+            padding: 0.5rem 1rem;
+            border-radius: var(--border-radius);
+            border: 1px solid var(--border);
+            width: 300px;
+        }
+        .search-bar input {
+            border: none;
+            outline: none;
+            margin-left: 0.5rem;
+            width: 100%;
+        }
+        .action-buttons {
+            display: flex;
+            gap: 0.5rem;
+        }
+
+        /* Buttons */
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            padding: 0.6rem 1.2rem;
+            border-radius: 8px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: var(--transition);
+            border: none;
+            font-size: 0.9rem;
+        }
+        .btn-primary { background: var(--primary); color: white; }
+        .btn-primary:hover { background: var(--primary-dark); }
+        .btn-success { background: var(--success); color: white; }
+        .btn-success:hover { background: #0da271; }
+        .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--secondary); }
+        .btn-outline:hover { background: var(--light); }
+        .btn-danger { background: var(--danger); color: white; }
+        .btn-danger:hover { background: #dc2626; }
+        .btn-sm { padding: 0.4rem 0.8rem; font-size: 0.8rem; }
+        .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+
+        /* Table */
+        .table-container {
+            background: var(--card-bg);
+            border-radius: var(--border-radius);
+            border: 1px solid var(--border);
+            overflow-x: auto;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        th, td {
+            padding: 1rem 1.25rem;
+            text-align: left;
+            border-bottom: 1px solid var(--border);
+            font-size: 0.9rem;
+        }
+        th {
+            background-color: var(--light);
+            font-weight: 600;
+            color: var(--secondary);
+        }
+        tr:hover { background-color: #f8fafc; }
+
+        /* Status Badges */
+        .status-badge {
+            display: inline-block;
+            padding: 0.35em 0.65em;
+            font-size: 0.75em;
+            font-weight: 600;
+            line-height: 1;
+            text-align: center;
+            white-space: nowrap;
+            vertical-align: baseline;
+            border-radius: 0.375rem;
+        }
+        .status-available { color: #065f46; background-color: #d1fae5; }
+        .status-in-use { color: #1e40af; background-color: #dbeafe; }
+        .status-maintenance { color: #92400e; background-color: #fef3c7; }
+        .status-pending-transfer { color: #9a3412; background-color: #ffedd5; }
+        .status-pending-approval { color: #9a3412; background-color: #ffedd5; }
+        .status-in-storage-field { color: #5b21b6; background-color: #ede9fe; }
+        .status-reported-missing { color: #b91c1c; background-color: #fee2e2; }
+
+        /* Modals */
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 2000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0,0,0,0.5);
+            justify-content: center;
+            align-items: center;
+        }
+        .modal-content {
+            background-color: white;
+            border-radius: var(--border-radius);
+            width: 90%;
+            max-width: 600px;
+            box-shadow: var(--shadow);
+            overflow: hidden;
+            max-height: 90vh;
+            display: flex;
+            flex-direction: column;
+        }
+        .modal-header {
+            padding: 1.25rem 1.5rem;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .modal-header h3 { font-size: 1.2rem; font-weight: 600; color: var(--dark); }
+        .modal-close {
+            background: none;
+            border: none;
+            font-size: 1.5rem;
+            cursor: pointer;
+            color: var(--secondary);
+        }
+        .modal-body {
+            padding: 1.5rem;
+            overflow-y: auto;
+            flex: 1;
+        }
+        .modal-footer {
+            padding: 1.25rem 1.5rem;
+            border-top: 1px solid var(--border);
+            display: flex;
+            justify-content: flex-end;
+            gap: 0.75rem;
+        }
+
+        /* Forms */
+        .form-group { margin-bottom: 1rem; }
+        .form-group label { display: block; margin-bottom: 0.5rem; font-weight: 500; color: var(--dark); }
+        .form-control {
+            width: 100%;
+            padding: 0.75rem;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            font-size: 1rem;
+        }
+        .form-control:focus { outline: none; border-color: var(--primary); }
+
+        /* Upload preview */
+        #upload-preview {
+            max-height: 200px; overflow-y: auto; border: 1px solid var(--border);
+            padding: 10px; margin-top: 15px; border-radius: 8px;
+        }
+        #upload-preview table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+        #upload-preview th, #upload-preview td { padding: 8px; border: 1px solid #ddd; text-align: left; }
+
+        /* Notification Toast */
+        .notification {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background-color: #333;
+            color: white;
+            padding: 15px 25px;
+            border-radius: var(--border-radius);
+            z-index: 3000;
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.3s ease;
+            font-size: 0.9rem;
+        }
+        .notification.show { opacity: 1; visibility: visible; }
+    </style>
+</head>
+<body>
+    <script>
+        // ---------- SECURITY CHECK ----------
+        (function() {
+            const loggedInUser = JSON.parse(sessionStorage.getItem('loggedInUser'));
+            if (!loggedInUser) {
+                window.location.href = 'login.html';
+                return;
+            }
+        })();
+    </script>
+
+    <div class="app-container">
+        <!-- SIDEBAR -->
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <img src="logo.png" alt="RTV Logo" class="sidebar-logo">
+                <h2>RTV Inventory Hub</h2>
+            </div>
+            <nav class="sidebar-menu">
+                <a href="index.html" class="menu-item"><i class="fas fa-home"></i><span>Dashboard</span></a>
+                <a href="inventory.html" class="menu-item active"><i class="fas fa-list"></i><span>Inventory</span></a>
+                <a href="supervisor.html" class="menu-item"><i class="fas fa-user-shield"></i><span>Supervisor</span></a>
+                <a href="field_office.html" class="menu-item"><i class="fas fa-warehouse"></i><span>Field Office</span></a>
+                <a href="transfers.html" class="menu-item"><i class="fas fa-exchange-alt"></i><span>Transfers</span></a>
+                <a href="reports.html" class="menu-item"><i class="fas fa-chart-bar"></i><span>Reports</span></a>
+                <a href="settings.html" class="menu-item"><i class="fas fa-cog"></i><span>Settings</span></a>
+            </nav>
+        </aside>
+
+        <!-- MAIN CONTENT -->
+        <main class="main-content">
+            <!-- HEADER -->
+            <header class="header">
+                <div class="header-title">
+                    <h1>Inventory Management</h1>
+                    <p>View and manage all equipment</p>
+                </div>
+                <div class="header-right">
+                    <div class="user-profile">
+                        <div class="avatar" id="user-avatar">U</div>
+                        <div>
+                            <div id="user-name">Loading...</div>
+                            <small id="user-role">Role</small>
+                        </div>
+                    </div>
+                    <button class="btn btn-outline" id="logout-btn"><i class="fas fa-sign-out-alt"></i> Logout</button>
+                </div>
+            </header>
+
+            <!-- CONTROLS (Search, Add, Bulk) -->
+            <div class="controls-wrapper">
+                <div class="search-bar">
+                    <i class="fas fa-search" style="color: var(--secondary);"></i>
+                    <input type="text" id="searchInput" placeholder="Search by ID, name, serial...">
+                </div>
+                <div class="action-buttons" id="action-buttons">
+                    <!-- Buttons will be shown/hidden based on role -->
+                </div>
+            </div>
+
+            <!-- INVENTORY TABLE -->
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Name</th>
+                            <th>Category</th>
+                            <th>Serial Number</th>
+                            <th>Status</th>
+                            <th>Current District</th>
+                            <th>Assigned To</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="inventoryTableBody">
+                        <tr><td colspan="8" style="text-align: center;">Loading inventory...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </main>
+    </div>
+
+    <!-- ========== MODALS ========== -->
+
+    <!-- Add/Edit Item Modal -->
+    <div id="itemModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="modalTitle">Add New Item</h3>
+                <button class="modal-close">&times;</button>
+            </div>
+            <div class="modal-body">
+                <form id="singleItemForm">
+                    <input type="hidden" id="editItemId">
+                    <div class="form-group">
+                        <label>Item Name *</label>
+                        <input type="text" id="itemName" class="form-control" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Category *</label>
+                        <select id="itemCategory" class="form-control" required>
+                            <option value="Tablet">Tablet</option>
+                            <option value="Smartphone">Smartphone</option>
+                            <option value="Powerbank">Powerbank</option>
+                            <option value="Laptop">Laptop</option>
+                            <option value="Accessory">Accessory</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Serial Number (Optional)</label>
+                        <input type="text" id="itemSerial" class="form-control">
+                    </div>
+                    <div class="form-group">
+                        <label>District *</label>
+                        <input type="text" id="itemDistrict" class="form-control" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Status</label>
+                        <select id="itemStatus" class="form-control">
+                            <option value="available">Available</option>
+                            <option value="in-use">In Use</option>
+                            <option value="maintenance">Maintenance</option>
+                            <option value="reported-missing">Reported Missing</option>
+                        </select>
+                    </div>
+                    <!-- Assigned field is typically set via supervisor actions, not manually -->
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline modal-close">Cancel</button>
+                <button type="submit" form="singleItemForm" class="btn btn-primary">Save Item</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bulk Upload Modal -->
+    <div id="bulkModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Bulk Upload Inventory</h3>
+                <button class="modal-close">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p>Upload a CSV or Excel file. Required columns: <strong>name, category, district</strong> (serial_number optional). Status defaults to 'available'.</p>
+                <div class="form-group">
+                    <label for="fileInput">Choose File</label>
+                    <input type="file" id="fileInput" class="form-control" accept=".csv, .xlsx, .xls">
+                </div>
+                <div id="upload-preview" style="display: none;"></div>
+            </div>
+            <div class="modal-footer">
+                <a href="data:text/csv;charset=utf-8,name,category,serial_number,district%0ASample Tablet,Tablet,TAB001,Mbarara" download="inventory_template.csv" class="btn btn-outline">
+                    <i class="fas fa-download"></i> Download Template
+                </a>
+                <button type="button" class="btn btn-success" id="processUploadBtn" disabled>Process Upload</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Delete Confirmation Modal -->
+    <div id="deleteModal" class="modal">
+        <div class="modal-content" style="max-width: 450px;">
+            <div class="modal-header">
+                <h3>Confirm Deletion</h3>
+                <button class="modal-close">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p>Are you sure you want to delete <strong id="deleteItemName">this item</strong>? This action cannot be undone.</p>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-outline modal-close">Cancel</button>
+                <button class="btn btn-danger" id="confirmDeleteBtn">Delete</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="notification-toast" class="notification"></div>
+
+    <script>
+        (function() {
+            // ---------- Supabase client ----------
+            if (!window.supabaseClient) {
+                console.error('Supabase client not initialized.');
+                alert('Critical error: Supabase client missing. Please refresh.');
+                return;
+            }
+            const supabase = window.supabaseClient;
+            const user = JSON.parse(sessionStorage.getItem('loggedInUser'));
+
+            // ---------- DOM Elements ----------
+            const userAvatar = document.getElementById('user-avatar');
+            const userNameSpan = document.getElementById('user-name');
+            const userRoleSpan = document.getElementById('user-role');
+            const logoutBtn = document.getElementById('logout-btn');
+            const searchInput = document.getElementById('searchInput');
+            const inventoryTbody = document.getElementById('inventoryTableBody');
+            const actionButtonsDiv = document.getElementById('action-buttons');
+
+            // Modals
+            const itemModal = document.getElementById('itemModal');
+            const bulkModal = document.getElementById('bulkModal');
+            const deleteModal = document.getElementById('deleteModal');
+            const modalCloseButtons = document.querySelectorAll('.modal-close');
+
+            // Item form
+            const modalTitle = document.getElementById('modalTitle');
+            const singleItemForm = document.getElementById('singleItemForm');
+            const editItemId = document.getElementById('editItemId');
+            const itemName = document.getElementById('itemName');
+            const itemCategory = document.getElementById('itemCategory');
+            const itemSerial = document.getElementById('itemSerial');
+            const itemDistrict = document.getElementById('itemDistrict');
+            const itemStatus = document.getElementById('itemStatus');
+
+            // Bulk upload
+            const fileInput = document.getElementById('fileInput');
+            const processUploadBtn = document.getElementById('processUploadBtn');
+            const uploadPreview = document.getElementById('upload-preview');
+
+            // Delete confirm
+            const deleteItemNameSpan = document.getElementById('deleteItemName');
+            const confirmDeleteBtn = document.getElementById('confirmDeleteBtn');
+
+            // ---------- State ----------
+            let inventoryData = [];
+            let searchTerm = '';
+            let itemToDelete = null; // { id, name }
+
+            // ---------- Helper: Show notification ----------
+            function showNotification(message, isError = false) {
+                const toast = document.getElementById('notification-toast');
+                toast.textContent = message;
+                toast.style.backgroundColor = isError ? '#ef4444' : '#333';
+                toast.classList.add('show');
+                setTimeout(() => toast.classList.remove('show'), 3000);
+            }
+
+            // ---------- Set user info and role-based UI ----------
+            function setupUserUI() {
+                if (user) {
+                    userNameSpan.textContent = user.username || 'User';
+                    userAvatar.textContent = (user.username || 'U').charAt(0).toUpperCase();
+                    userRoleSpan.textContent = user.role === 'admin' ? 'Administrator' : 
+                                                (user.role === 'supervisor' ? 'Supervisor' : 'Field Officer');
+                    
+                    // Show add/bulk buttons only for admin
+                    if (user.role === 'admin') {
+                        actionButtonsDiv.innerHTML = `
+                            <button class="btn btn-success" onclick="openBulkModal()"><i class="fas fa-file-upload"></i> Bulk Upload</button>
+                            <button class="btn btn-primary" onclick="openItemModal()"><i class="fas fa-plus"></i> Add Item</button>
+                        `;
+                    } else {
+                        actionButtonsDiv.innerHTML = ''; // no action buttons for non-admin
+                    }
+                }
+            }
+
+            // ---------- Fetch all inventory ----------
+            async function fetchInventory() {
+                try {
+                    const { data, error } = await supabase
+                        .from('inventory')
+                        .select('*')
+                        
+                    if (error) throw error;
+                    inventoryData = data || [];
+                    renderTable();
+                } catch (err) {
+                    console.error('Error fetching inventory:', err);
+                    inventoryTbody.innerHTML = `<tr><td colspan="8" style="text-align: center; color: red;">
+                        Failed to load inventory: ${err.message}
+                    </td></tr>`;
+                    showNotification('Failed to load inventory.', true);
+                }
+            }
+
+            // ---------- Render table based on search ----------
+            function renderTable() {
+                const filtered = inventoryData.filter(item => {
+                    const term = searchTerm.toLowerCase();
+                    return (item.id && item.id.toLowerCase().includes(term)) ||
+                           (item.name && item.name.toLowerCase().includes(term)) ||
+                           (item.category && item.category.toLowerCase().includes(term)) ||
+                           (item.serial_number && item.serial_number.toLowerCase().includes(term));
+                });
+
+                if (filtered.length === 0) {
+                    inventoryTbody.innerHTML = '<tr><td colspan="8" style="text-align: center;">No items found.</td></tr>';
+                    return;
+                }
+
+                inventoryTbody.innerHTML = filtered.map(item => {
+                    const status = item.status || 'available';
+                    const statusClass = `status-${status.replace(/_/g, '-')}`;
+                    const itemNameDisplay = item.name || 'N/A';
+                    const district = item.district || 'N/A';
+                    const assigned = item.assigned || '-';
+                    
+                    // Only show edit/delete buttons for admin
+                    const actionButtons = user.role === 'admin' 
+                        ? `<button class="btn btn-sm btn-primary" onclick="editItem('${item.id}')"><i class="fas fa-edit"></i></button>
+                           <button class="btn btn-sm btn-danger" onclick="openDeleteModal('${item.id}', '${itemNameDisplay.replace(/'/g, "\\'")}')"><i class="fas fa-trash"></i></button>`
+                        : '-';
+
+                    return `<tr>
+                        <td>${item.id}</td>
+                        <td>${itemNameDisplay}</td>
+                        <td>${item.category || 'N/A'}</td>
+                        <td>${item.serial_number || 'N/A'}</td>
+                        <td><span class="status-badge ${statusClass}">${status.toUpperCase()}</span></td>
+                        <td>${district}</td>
+                        <td>${assigned}</td>
+                        <td class="table-actions">${actionButtons}</td>
+                    </tr>`;
+                }).join('');
+            }
+
+            // ---------- Search handler ----------
+            searchInput.addEventListener('input', (e) => {
+                searchTerm = e.target.value;
+                renderTable();
+            });
+
+            // ---------- Modal controls ----------
+            function closeAllModals() {
+                document.querySelectorAll('.modal').forEach(m => m.style.display = 'none');
+                singleItemForm.reset();
+                editItemId.value = '';
+                fileInput.value = '';
+                uploadPreview.style.display = 'none';
+                processUploadBtn.disabled = true;
+            }
+
+            window.openItemModal = function() {
+                modalTitle.textContent = 'Add New Item';
+                editItemId.value = '';
+                itemStatus.value = 'available'; // default
+                itemModal.style.display = 'flex';
+            };
+
+            window.openBulkModal = function() {
+                bulkModal.style.display = 'flex';
+            };
+
+            window.openDeleteModal = function(id, name) {
+                itemToDelete = { id, name };
+                deleteItemNameSpan.textContent = name;
+                deleteModal.style.display = 'flex';
+            };
+
+            // Edit item: fetch data and populate
+            window.editItem = async function(id) {
+                const item = inventoryData.find(i => i.id === id);
+                if (!item) return;
+                
+                modalTitle.textContent = 'Edit Item';
+                editItemId.value = item.id;
+                itemName.value = item.name || '';
+                itemCategory.value = item.category || 'Tablet';
+                itemSerial.value = item.serial_number || '';
+                itemDistrict.value = item.district || '';
+                itemStatus.value = item.status || 'available';
+                
+                itemModal.style.display = 'flex';
+            };
+
+            // ---------- Save single item (add/edit) ----------
+            singleItemForm.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                
+                const id = editItemId.value;
+                const payload = {
+                    name: itemName.value.trim(),
+                    category: itemCategory.value,
+                    serial_number: itemSerial.value.trim() || null,
+                    district: itemDistrict.value.trim(),
+                    status: itemStatus.value,
+                    last_update: new Date().toLocaleDateString()   // matches DB column last_update
+                };
+
+                try {
+                    if (id) {
+                        // Update
+                        const { error } = await supabase
+                            .from('inventory')
+                            .update(payload)
+                            .eq('id', id);
+                        if (error) throw error;
+                        if (window.api) await window.api.logMovement(id, 'update', 'Item details updated');
+                        showNotification('Item updated successfully.');
+                    } else {
+                        // Insert
+                        const { data, error } = await supabase
+                            .from('inventory')
+                            .insert([payload])
+                            .select();
+                        if (error) throw error;
+                        if (data && data[0] && window.api) {
+                            await window.api.logMovement(data[0].id, 'creation', 'Item added via form');
+                        }
+                        showNotification('Item added successfully.');
+                    }
+                    closeAllModals();
+                    await fetchInventory();
+                } catch (err) {
+                    console.error('Error saving item:', err);
+                    showNotification('Failed to save item: ' + err.message, true);
+                }
+            });
+
+            // ---------- Delete item ----------
+            confirmDeleteBtn.addEventListener('click', async () => {
+                if (!itemToDelete) return;
+                try {
+                    const { error } = await supabase
+                        .from('inventory')
+                        .delete()
+                        .eq('id', itemToDelete.id);
+                    if (error) throw error;
+                    if (window.api) await window.api.logMovement(itemToDelete.id, 'deletion', 'Item deleted');
+                    showNotification('Item deleted.');
+                    await fetchInventory();
+                    closeAllModals();
+                } catch (err) {
+                    console.error('Error deleting item:', err);
+                    showNotification('Failed to delete item.', true);
+                }
+                itemToDelete = null;
+            });
+
+            // ---------- Bulk upload handling ----------
+            fileInput.addEventListener('change', (e) => {
+                const file = e.target.files[0];
+                if (!file) {
+                    processUploadBtn.disabled = true;
+                    uploadPreview.style.display = 'none';
+                    return;
+                }
+
+                uploadPreview.style.display = 'block';
+                uploadPreview.innerHTML = '<p>Processing...</p>';
+                processUploadBtn.disabled = true;
+
+                const reader = new FileReader();
+                reader.onload = (event) => {
+                    try {
+                        const data = new Uint8Array(event.target.result);
+                        const workbook = XLSX.read(data, { type: 'array' });
+                        const worksheet = workbook.Sheets[workbook.SheetNames[0]];
+                        const parsed = XLSX.utils.sheet_to_json(worksheet);
+                        generatePreview(parsed);
+                    } catch (err) {
+                        uploadPreview.innerHTML = `<p style="color:red;">Error parsing file: ${err.message}</p>`;
+                    }
+                };
+                reader.readAsArrayBuffer(file);
+            });
+
+            function generatePreview(data) {
+                if (!data || data.length === 0) {
+                    uploadPreview.innerHTML = '<p style="color:orange;">No data found.</p>';
+                    return;
+                }
+
+                const headers = Object.keys(data[0]);
+                const previewHTML = `
+                    <h4>Preview (${data.length} rows):</h4>
+                    <table>
+                        <thead><tr>${headers.map(h => `<th>${h}</th>`).join('')}</tr></thead>
+                        <tbody>${data.slice(0,5).map(row => `<tr>${headers.map(h => `<td>${row[h] || ''}</td>`).join('')}</tr>`).join('')}</tbody>
+                    </table>
+                    ${data.length > 5 ? `<p>... and ${data.length-5} more.</p>` : ''}`;
+                uploadPreview.innerHTML = previewHTML;
+                processUploadBtn.disabled = false;
+
+                // Store parsed data for upload
+                processUploadBtn.dataset.parsed = JSON.stringify(data);
+            }
+
+            processUploadBtn.addEventListener('click', async () => {
+                const raw = processUploadBtn.dataset.parsed;
+                if (!raw) return;
+
+                let parsedData;
+                try {
+                    parsedData = JSON.parse(raw);
+                } catch {
+                    showNotification('Preview data error.', true);
+                    return;
+                }
+
+                // Map columns (case-insensitive) to expected fields
+                const items = [];
+                for (const row of parsedData) {
+                    const getVal = (keys) => {
+                        for (const k of keys) {
+                            const found = Object.keys(row).find(key => key.toLowerCase() === k.toLowerCase());
+                            if (found) return String(row[found]);
+                        }
+                        return null;
+                    };
+
+                    const name = getVal(['name', 'item_name']);
+                    const category = getVal(['category']);
+                    const serial = getVal(['serial_number', 'serial']);
+                    const district = getVal(['district']);
+
+                    if (!name || !category || !district) continue; // skip incomplete rows
+
+                    items.push({
+                        name: name,
+                        category: category,
+                        serial_number: serial || null,
+                        district: district,
+                        status: 'available',
+                        last_update: new Date().toLocaleDateString()
+                    });
+                }
+
+                if (items.length === 0) {
+                    showNotification('No valid rows found. Check column names.', true);
+                    return;
+                }
+
+                try {
+                    const { error } = await supabase.from('inventory').insert(items);
+                    if (error) throw error;
+                    showNotification(`Uploaded ${items.length} items.`);
+                    closeAllModals();
+                    await fetchInventory();
+                } catch (err) {
+                    console.error('Bulk upload error:', err);
+                    showNotification('Bulk upload failed: ' + err.message, true);
+                }
+            });
+
+            // ---------- Close modals ----------
+            modalCloseButtons.forEach(btn => {
+                btn.addEventListener('click', closeAllModals);
+            });
+            window.addEventListener('click', (e) => {
+                if (e.target.classList.contains('modal')) closeAllModals();
+            });
+
+            // ---------- Logout ----------
+            logoutBtn.addEventListener('click', () => {
+                sessionStorage.removeItem('loggedInUser');
+                window.location.href = 'login.html';
+            });
+
+            // ---------- Initialize ----------
+            setupUserUI();
+            fetchInventory();
+
+            // Expose necessary functions to global scope (for inline onclick)
+          
+        })();
+    </script>
+</body>
+</html>

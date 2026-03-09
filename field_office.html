@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="supabase-client.js"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RTV Inventory Hub | Field Office</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        /* Your existing CSS – unchanged */
+        :root { --primary: #2563eb; --primary-dark: #1d4ed8; --secondary: #64748b; --success: #10b981; --warning: #f59e0b; --danger: #ef4444; --light: #f8fafc; --dark: #1e293b; --card-bg: #ffffff; --border: #e2e8f0; --sidebar-width: 260px; --header-height: 70px; --border-radius: 12px; --shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06); --transition: all 0.3s ease; } * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; } body { background-color: #f1f5f9; color: #334155; line-height: 1.6; } .app-container { display: flex; min-height: 100vh; } .sidebar { width: var(--sidebar-width); background: var(--dark); color: white; height: 100vh; position: fixed; overflow-y: auto; transition: var(--transition); z-index: 1000; } .sidebar-header { padding: 1.5rem 1rem; border-bottom: 1px solid rgba(255, 255, 255, 0.1); display: flex; align-items: center; gap: 0.75rem; } .sidebar-logo { height: 40px; width: 40px; object-fit: contain; } .sidebar-header h2 { font-size: 1.25rem; font-weight: 600; } .sidebar-menu { padding: 1rem 0; } .menu-item { display: flex; align-items: center; padding: 0.75rem 1.5rem; color: #cbd5e1; text-decoration: none; transition: var(--transition); gap: 0.75rem; } .menu-item:hover, .menu-item.active { background: rgba(255, 255, 255, 0.1); color: white; } .menu-item i { width: 20px; text-align: center; } .main-content { flex: 1; margin-left: var(--sidebar-width); padding: 1.5rem; } .header { background: white; padding: 1rem 1.5rem; border-radius: var(--border-radius); box-shadow: var(--shadow); margin-bottom: 1.5rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; } .header-title h1 { font-size: 1.75rem; font-weight: 700; color: var(--dark); } .header-title p { color: var(--secondary); font-size: 0.9rem; } .header-right { display: flex; align-items: center; gap: 1.5rem; } .user-profile { display: flex; align-items: center; gap: 0.75rem; } .avatar { width: 40px; height: 40px; border-radius: 50%; background: var(--primary); color: white; display: flex; align-items: center; justify-content: center; font-weight: 600; } .dashboard-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 1.5rem; margin-bottom: 1.5rem; } .card { background: var(--card-bg); border-radius: var(--border-radius); box-shadow: var(--shadow); overflow: hidden; margin-bottom: 1.5rem; } .card-header { padding: 1.25rem 1.5rem; border-bottom: 1px solid var(--border); } .card-header h2 { font-size: 1.1rem; font-weight: 600; color: var(--dark); } .card-body { padding: 1.5rem; } .stat-value { font-size: 2.5rem; font-weight: 700; color: var(--dark); } .stat-label { font-size: 1rem; color: var(--secondary); font-weight: 500; } .table-responsive { overflow-x: auto; } .inventory-table { width: 100%; border-collapse: collapse; background: white; border-radius: var(--border-radius); overflow: hidden; box-shadow: var(--shadow); } .inventory-table thead th { text-align: left; padding: 1.25rem; background: var(--light); color: var(--secondary); font-weight: 600; font-size: 0.9rem; border-bottom: 2px solid var(--border); } .inventory-table tbody tr { border-bottom: 1px solid var(--border); transition: background-color 0.2s ease; } .inventory-table tbody tr:last-child { border-bottom: none; } .inventory-table tbody tr:hover { background-color: #f8fafc; } .inventory-table td { padding: 1rem 1.25rem; vertical-align: middle; font-size: 0.9rem; color: #475569; } .status-badge { display: inline-block; padding: 0.35em 0.65em; font-size: 0.75em; font-weight: 600; line-height: 1; text-align: center; white-space: nowrap; vertical-align: baseline; border-radius: 0.375rem; } .status-available { color: #065f46; background-color: #d1fae5; } .status-in-use { color: #1e40af; background-color: #dbeafe; } .status-maintenance { color: #92400e; background-color: #fef3c7; } .status-retired { color: #991b1b; background-color: #fee2e2; } .status-pending-approval { color: #9a3412; background-color: #ffedd5; } .status-pending-transfer { color: #9a3412; background-color: #ffedd5; } .status-in-storage-field { color: #5b21b6; background-color: #ede9fe; } .action-buttons { display: flex; gap: 0.5rem; flex-wrap: wrap; } .action-buttons .btn { font-size: 0.8rem; padding: 0.5rem 0.8rem; } .btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; padding: 0.6rem 1.2rem; border-radius: 8px; font-weight: 500; cursor: pointer; transition: var(--transition); border: none; font-size: 0.9rem; } .btn-primary { background: var(--primary); color: white; } .btn-primary:hover { background: var(--primary-dark); } .btn-success { background: var(--success); color: white; } .btn-success:hover { background: #0da271; } .btn-warning { background: var(--warning); color: white; } .btn-warning:hover { background: #d97706; } .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--secondary); } .btn-outline:hover { background: var(--light); } .modal { display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; overflow: auto; background-color: rgba(0,0,0,0.4); justify-content: center; align-items: center; } .modal-content { background-color: #fefefe; padding: 2rem; border-radius: var(--border-radius); box-shadow: var(--shadow); width: 90%; max-width: 700px; position: relative; } .modal-content h3 { margin-bottom: 1.5rem; color: var(--dark); } .modal-close { color: #aaa; float: right; font-size: 28px; font-weight: bold; cursor: pointer; position: absolute; top: 1rem; right: 1.5rem; } .modal-close:hover, .modal-close:focus { color: #000; text-decoration: none; cursor: pointer; } .form-group { margin-bottom: 1rem; } .form-group label { display: block; margin-bottom: 0.5rem; font-weight: 500; color: var(--dark); } .form-control { width: 100%; padding: 0.75rem; border: 1px solid var(--border); border-radius: 8px; font-size: 1rem; } .form-control:focus { outline: none; border-color: var(--primary); } .modal-footer { margin-top: 1.5rem; text-align: right; } .notification { position: fixed; bottom: 20px; right: 20px; background-color: #333; color: white; padding: 15px 25px; border-radius: var(--border-radius); z-index: 2000; opacity: 0; visibility: hidden; transition: opacity 0.5s ease-in-out, visibility 0.5s ease-in-out; font-size: 0.9rem; } .notification.show { opacity: 1; visibility: visible; } .selector-container { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 1rem; } .selector-container label { font-weight: 500; color: var(--dark); } .selector-container select { padding: 0.5rem; border-radius: 6px; border: 1px solid var(--border); background: white; } .quick-actions { display: flex; gap: 1rem; margin-bottom: 1.5rem; flex-wrap: wrap; } .quick-action-btn { background: var(--card-bg); border: 1px solid var(--border); border-radius: var(--border-radius); padding: 1rem; display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 150px; cursor: pointer; transition: var(--transition); } .quick-action-btn:hover { transform: translateY(-3px); box-shadow: var(--shadow); } .quick-action-btn i { font-size: 1.5rem; color: var(--primary); margin-bottom: 0.5rem; } .quick-action-btn span { font-size: 0.9rem; font-weight: 500; color: var(--dark); }
+        /* ---------- ADDITIONS FOR CHECKBOXES ---------- */
+        .checkbox-col { width: 40px; text-align: center; }
+        .item-checkbox { width: 18px; height: 18px; cursor: pointer; }
+        .selection-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; }
+        #selected-count { font-weight: 600; color: var(--primary); }
+        .refresh-data-btn { background: none; border: none; color: var(--primary); cursor: pointer; margin-left: 10px; font-size: 1.2rem; }
+    </style>
+</head>
+<body>
+    <script>
+        // Security Check
+        const loggedInUser = JSON.parse(sessionStorage.getItem('loggedInUser'));
+        if (!loggedInUser) {
+            window.location.href = 'login.html';
+        } else if (loggedInUser.role !== 'admin' && loggedInUser.role !== 'field_officer') {
+            window.location.href = 'supervisor.html';
+        }
+    </script>
+    <div class="app-container">
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <img src="logo.png" alt="RTV Inventory Hub Logo" class="sidebar-logo">
+                <h2>RTV Inventory Hub</h2>
+            </div>
+            <nav class="sidebar-menu">
+                <a href="index.html" class="menu-item"><i class="fas fa-home"></i><span class="menu-text">Dashboard</span></a>
+                <a href="inventory.html" class="menu-item"><i class="fas fa-list"></i><span class="menu-text">Inventory</span></a>
+                <a href="supervisor.html" class="menu-item"><i class="fas fa-user-shield"></i><span class="menu-text">Supervisor</span></a>
+                <a href="field_office.html" class="menu-item active"><i class="fas fa-warehouse"></i><span class="menu-text">Field Office</span></a>
+                <a href="transfers.html" class="menu-item"><i class="fas fa-exchange-alt"></i><span class="menu-text">Transfers</span></a>
+                <a href="reports.html" class="menu-item"><i class="fas fa-chart-bar"></i><span class="menu-text">Reports</span></a>
+                <a href="settings.html" class="menu-item"><i class="fas fa-cog"></i><span class="menu-text">Settings</span></a>
+            </nav>
+        </aside>
+
+        <main class="main-content">
+            <header class="header">
+                <div class="header-title">
+                    <h1>Field Office Dashboard <button class="refresh-data-btn" id="refreshDataBtn" title="Refresh data"><i class="fas fa-sync-alt"></i></button></h1>
+                    <p>Manage items in storage, acknowledge transfers, and prepare returns.</p>
+                </div>
+                <div class="header-right">
+                    <div class="user-profile">
+                        <div class="avatar" id="manager-avatar">F</div>
+                        <div>
+                            <div id="manager-name">Field Manager</div>
+                            <small id="manager-role">District Officer</small>
+                        </div>
+                    </div>
+                    <button class="btn btn-outline" id="logout-btn"><i class="fas fa-sign-out-alt"></i> Logout</button>
+                </div>
+            </header>
+            
+            <!-- District selector – visible only to admins -->
+            <div class="selector-container" id="districtSelector" style="display: none;">
+                <label for="district-select">Select Field Office (District):</label>
+                <select id="district-select">
+                    <option value="">-- Select District --</option>
+                </select>
+            </div>
+            
+            <div class="quick-actions">
+                <div class="quick-action-btn" id="acknowledge-pending-transfer-btn">
+                    <i class="fas fa-check-double"></i>
+                    <span>Acknowledge Pending Transfers</span>
+                </div>
+                <div class="quick-action-btn" id="transfer-to-supervisor-btn">
+                    <i class="fas fa-user-shield"></i>
+                    <span>Transfer to Supervisor</span>
+                </div>
+                <div class="quick-action-btn" id="return-to-admin-btn">
+                    <i class="fas fa-upload"></i>
+                    <span>Bulk Return to Admin</span>
+                </div>
+            </div>
+            
+            <div class="dashboard-grid">
+                <div class="card" style="margin-bottom: 0;"><div class="card-body"><div class="stat-value" id="total-district-items">0</div><div class="stat-label">Total Items in District</div></div></div>
+                <div class="card" style="margin-bottom: 0;"><div class="card-body"><div class="stat-value" id="items-with-supervisors">0</div><div class="stat-label">Items with Supervisors</div></div></div>
+                <div class="card" style="margin-bottom: 0;"><div class="card-body"><div class="stat-value" id="items-in-storage">0</div><div class="stat-label">Items in Field Storage</div></div></div>
+                <div class="card" style="margin-bottom: 0;"><div class="card-body"><div class="stat-value" id="pending-transfers-count">0</div><div class="stat-label">Pending Transfers</div></div></div>
+                <div class="card" style="margin-bottom: 0;"><div class="card-body"><div class="stat-value" id="items-in-maintenance">0</div><div class="stat-label">Items Needing Maintenance</div></div></div>
+            </div>
+
+            <div class="card" id="acknowledgement-card">
+                <div class="card-header"><h2>Acknowledge Supervisor Returns</h2></div>
+                <div class="card-body">
+                    <div class="table-responsive" style="max-height: 250px; overflow-y: auto;">
+                        <table class="inventory-table">
+                            <thead><tr><th>ID</th><th>Name</th><th>Returned From</th><th>Actions</th></tr></thead>
+                            <tbody id="acknowledgement-table-body"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header"><h2>Full District Inventory</h2></div>
+                <div class="card-body">
+                    <div class="selection-bar">
+                        <div>
+                            <input type="checkbox" id="select-all"> <label for="select-all">Select All</label>
+                            <span id="selected-count">0 selected</span>
+                        </div>
+                        <div>
+                            <input type="text" id="search-input" class="form-control" placeholder="Search by ID or name..." style="width: 250px;">
+                        </div>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="inventory-table">
+                            <thead>
+                                <tr>
+                                    <th class="checkbox-col"><i class="fas fa-check"></i></th>
+                                    <th>ID</th>
+                                    <th>Name</th>
+                                    <th>Type</th>
+                                    <th>Status</th>
+                                    <th>Assigned To</th>
+                                    <th>Last Update</th>
+                                </tr>
+                            </thead>
+                            <tbody id="inventory-table-body"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Bulk Action Modal (reused) -->
+    <div id="bulk-action-modal" class="modal">
+        <div class="modal-content">
+            <span class="modal-close">&times;</span>
+            <h3 id="bulk-modal-title">Bulk Action</h3>
+            <div id="bulk-modal-content"></div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline modal-close">Cancel</button>
+                <button type="button" class="btn btn-primary" id="confirm-bulk-action">Confirm</button>
+            </div>
+        </div>
+    </div>
+    <div id="notification-toast" class="notification"></div>
+
+    <script>
+        let currentDistrict = null;
+        let inventory = [];
+        let profiles = [];
+        let selectedItemIds = new Set();
+        let searchTerm = '';
+
+        document.addEventListener('DOMContentLoaded', () => {
+            initializeFieldOfficeDashboard();
+        });
+
+        async function initializeFieldOfficeDashboard() {
+            const user = JSON.parse(sessionStorage.getItem('loggedInUser'));
+            const selectorContainer = document.getElementById('districtSelector');
+            const userProfileName = document.getElementById('manager-name');
+            const userProfileAvatar = document.getElementById('manager-avatar');
+            const userProfileRole = document.getElementById('manager-role');
+
+            setupEventListeners(); 
+
+            if (user.role === 'admin') {
+                selectorContainer.style.display = 'flex';
+                userProfileName.textContent = user.username;
+                userProfileAvatar.textContent = user.username.charAt(0).toUpperCase();
+                userProfileRole.textContent = 'Administrator (Viewing)';
+
+                await loadDistrictDropdown(); 
+                
+                const lastDistrict = localStorage.getItem('lastSelectedFieldOffice');
+                if (lastDistrict) {
+                    document.getElementById('district-select').value = lastDistrict;
+                    await setCurrentDistrict(lastDistrict);
+                }
+            } else if (user.role === 'field_officer') {
+                selectorContainer.style.display = 'none';
+                userProfileName.textContent = user.username;
+                userProfileAvatar.textContent = user.username.charAt(0).toUpperCase();
+                userProfileRole.textContent = 'District Officer';
+
+                if (user.district) {
+                    await setCurrentDistrict(user.district.toLowerCase());
+                } else {
+                    document.getElementById('inventory-table-body').innerHTML = '<tr><td colspan="7" style="text-align: center; color: var(--danger);">You are not assigned to a district.</td></tr>';
+                }
+            }
+        }
+
+        async function loadDistrictDropdown() {
+            const { data: allInventory, error } = await window.supabaseClient
+                .from('inventory')
+                .select('district');
+            if (error) {
+                console.error('Error loading districts:', error);
+                return;
+            }
+            const districts = [...new Set(allInventory.map(item => item.district))].filter(Boolean);
+            const dropdown = document.getElementById('district-select');
+            
+            dropdown.innerHTML = '<option value="">-- Select District --</option>';
+            districts.sort().forEach(district => {
+                if (district.toLowerCase() !== 'mbarara') { 
+                    const option = document.createElement('option');
+                    option.value = district.toLowerCase();
+                    option.textContent = district;
+                    dropdown.appendChild(option);
+                }
+            });
+        }
+        
+        async function setCurrentDistrict(district) {
+            if (!district) {
+                currentDistrict = null;
+                await loadFieldOfficeData(); 
+                return;
+            }
+            currentDistrict = district;
+            localStorage.setItem('lastSelectedFieldOffice', district);
+            await loadFieldOfficeData();
+        }
+        
+        async function loadFieldOfficeData() {
+            if (!currentDistrict) return;
+            
+            console.log('Loading data for district:', currentDistrict); // Debug
+
+            const { data: allInventory, error } = await window.supabaseClient
+                .from('inventory')
+                .select('*');
+            if (error) {
+                console.error('Error loading inventory:', error);
+                return;
+            }
+            inventory = allInventory.filter(item => item.district && item.district.toLowerCase() === currentDistrict);
+            console.log('Filtered inventory count:', inventory.length); // Debug
+
+            const { data: profData } = await window.supabaseClient.from('profiles').select('*');
+            profiles = profData || [];
+
+            updateStats(inventory);
+            renderTable();
+            
+            const returnedItems = inventory.filter(item => item.status === 'in-storage-field');
+            renderAcknowledgementTable(returnedItems);
+
+            selectedItemIds.clear();
+            updateSelectedCount();
+        }
+
+        function updateStats(districtInventory) {
+            document.getElementById('total-district-items').textContent = districtInventory.length;
+            document.getElementById('items-with-supervisors').textContent = districtInventory.filter(item => ['in-use', 'available'].includes(item.status)).length;
+            document.getElementById('items-in-storage').textContent = districtInventory.filter(item => item.status === 'in-storage-field').length;
+            document.getElementById('pending-transfers-count').textContent = districtInventory.filter(item => item.status === 'pending-transfer').length;
+            document.getElementById('items-in-maintenance').textContent = districtInventory.filter(item => item.status === 'maintenance').length;
+        }
+
+        function getFilteredInventory() {
+            if (!searchTerm) return inventory;
+            const term = searchTerm.toLowerCase();
+            return inventory.filter(item =>
+                (item.id && item.id.toLowerCase().includes(term)) ||
+                (item.name && item.name.toLowerCase().includes(term))
+            );
+        }
+
+        function renderTable() {
+            const filtered = getFilteredInventory();
+            const tableBody = document.getElementById('inventory-table-body');
+            if (filtered.length === 0) {
+                tableBody.innerHTML = '<tr><td colspan="7" style="text-align: center; padding: 2rem;">No items found.</td></tr>';
+                return;
+            }
+            
+            tableBody.innerHTML = filtered.map(item => {
+                const statusClass = `status-${item.status.replace(/_/g, '-')}`;
+                const checked = selectedItemIds.has(item.id) ? 'checked' : '';
+                const lastUpdate = item.last_update || item.lastUpdate || 'N/A';
+                return `<tr>
+                    <td class="checkbox-col"><input type="checkbox" class="item-checkbox" data-id="${item.id}" ${checked}></td>
+                    <td>${item.id}</td>
+                    <td>${item.name || item.item_name || 'N/A'}</td>
+                    <td>${item.category || item.type || 'N/A'}</td>
+                    <td><span class="status-badge ${statusClass}">${item.status.toUpperCase()}</span></td>
+                    <td>${item.assigned || 'Unassigned'}</td>
+                    <td>${lastUpdate}</td>
+                </tr>`;
+            }).join('');
+
+            updateSelectedCount();
+        }
+        
+        function renderAcknowledgementTable(returnedItems) {
+            const tableBody = document.getElementById('acknowledgement-table-body');
+            if (returnedItems.length === 0) {
+                tableBody.innerHTML = '<tr><td colspan="4" style="text-align:center; padding: 1.5rem;">No items to acknowledge.</td></tr>';
+                return;
+            }
+
+            tableBody.innerHTML = returnedItems.map(item => `
+                <tr>
+                    <td>${item.id}</td>
+                    <td>${item.name || item.item_name}</td>
+                    <td>${item.assigned || 'Supervisor'}</td>
+                    <td>
+                        <button class="btn btn-success" onclick="handleAcknowledgeReturn('${item.id}')">
+                            <i class="fas fa-check-circle"></i> Acknowledge
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+        
+        async function handleAcknowledgeReturn(itemId) {
+            if (confirm(`Acknowledge receipt of item ${itemId}?`)) {
+                await window.api.updateItem(itemId, { 
+                    status: 'pending-approval',
+                    last_update: new Date().toLocaleDateString()
+                });
+                await window.api.logMovement(itemId, 'acknowledge_return', `Field office received item from supervisor.`);
+                showNotification(`Item ${itemId} acknowledged.`);
+                await loadFieldOfficeData();
+            }
+        }
+
+        async function openAcknowledgePendingTransferModal() {
+            if (!currentDistrict) { showNotification('Select a district first.'); return; }
+
+            const pendingItems = inventory.filter(item => item.status === 'pending-transfer');
+            if (pendingItems.length === 0) {
+                showNotification('No pending transfers in this district.');
+                return;
+            }
+
+            const modal = document.getElementById('bulk-action-modal');
+            const content = document.getElementById('bulk-modal-content');
+            content.innerHTML = `
+                <p>Select items to acknowledge (they will become Available in this district):</p>
+                <div style="max-height: 200px; overflow-y: auto; border: 1px solid var(--border); padding: 10px;">
+                    ${pendingItems.map(item => `
+                        <label style="display:block">
+                            <input type="checkbox" value="${item.id}" class="pending-checkbox"> 
+                            ${item.id} - ${item.name || item.item_name}
+                        </label>
+                    `).join('')}
+                </div>
+            `;
+
+            modal.dataset.actionType = 'acknowledge_pending_transfer';
+            modal.style.display = 'flex';
+        }
+
+        async function openTransferToSupervisorModal() {
+            if (!currentDistrict) { showNotification('Select a district first.'); return; }
+            if (selectedItemIds.size === 0) { showNotification('No items selected.'); return; }
+
+            const validItems = inventory.filter(item => selectedItemIds.has(item.id) && item.status === 'in-storage-field');
+            if (validItems.length === 0) {
+                showNotification('Selected items must be "In Storage (Field)" to transfer to supervisor.');
+                return;
+            }
+
+            const supervisors = profiles.filter(p => p.role === 'supervisor' && p.district?.toLowerCase() === currentDistrict && p.status === 'active');
+            if (supervisors.length === 0) {
+                showNotification('No active supervisors found in this district.');
+                return;
+            }
+
+            const modal = document.getElementById('bulk-action-modal');
+            const content = document.getElementById('bulk-modal-content');
+            content.innerHTML = `
+                <div class="form-group">
+                    <label>Select Supervisor *</label>
+                    <select id="target-supervisor" class="form-control" required>
+                        <option value="">-- Choose supervisor --</option>
+                        ${supervisors.map(s => `<option value="${s.id}">${s.username}</option>`).join('')}
+                    </select>
+                </div>
+                <p>${validItems.length} item(s) will be transferred to the selected supervisor and set to "Available".</p>
+            `;
+
+            modal.dataset.actionType = 'transfer_to_supervisor';
+            modal.style.display = 'flex';
+        }
+
+        async function openReturnToAdminModal() {
+            if (!currentDistrict) { showNotification('Select a district first.'); return; }
+            if (selectedItemIds.size === 0) { showNotification('No items selected.'); return; }
+
+            const validItems = inventory.filter(item => selectedItemIds.has(item.id) && item.status === 'pending-approval');
+            if (validItems.length === 0) {
+                showNotification('Selected items must be "Pending Approval" to return to admin.');
+                return;
+            }
+
+            const modal = document.getElementById('bulk-action-modal');
+            const content = document.getElementById('bulk-modal-content');
+            content.innerHTML = `
+                <div class="form-group">
+                    <label>Driver's Name *</label>
+                    <input type="text" id="driver-name" class="form-control" required>
+                </div>
+                <p>${validItems.length} item(s) will be marked as "Available" in Mbarara central store.</p>
+            `;
+
+            modal.dataset.actionType = 'return_to_admin';
+            modal.style.display = 'flex';
+        }
+
+        async function handleBulkActionConfirm() {
+            const modal = document.getElementById('bulk-action-modal');
+            const actionType = modal.dataset.actionType;
+            const today = new Date().toLocaleDateString();
+
+            if (actionType === 'acknowledge_pending_transfer') {
+                const checkboxes = modal.querySelectorAll('.pending-checkbox:checked');
+                const itemIds = Array.from(checkboxes).map(cb => cb.value);
+                if (itemIds.length === 0) {
+                    showNotification('Select at least one item.');
+                    return;
+                }
+
+                try {
+                    for (const id of itemIds) {
+                        const { error } = await window.supabaseClient
+                            .from('inventory')
+                            .update({
+                                status: 'available',
+                                last_update: today
+                            })
+                            .eq('id', id);
+                        if (error) throw error;
+
+                        await window.api.logMovement(id, 'acknowledge_transfer', `Field office acknowledged transfer from admin.`);
+                    }
+                    showNotification(`Acknowledged ${itemIds.length} item(s).`);
+                    await loadFieldOfficeData();
+                } catch (err) {
+                    console.error(err);
+                    showNotification('Acknowledge failed: ' + err.message, true);
+                }
+
+            } else if (actionType === 'transfer_to_supervisor') {
+                const supervisorId = document.getElementById('target-supervisor').value;
+                if (!supervisorId) { showNotification('Please select a supervisor.'); return; }
+
+                const supervisor = profiles.find(p => p.id === supervisorId);
+                const itemsToUpdate = inventory.filter(item => selectedItemIds.has(item.id) && item.status === 'in-storage-field');
+
+                try {
+                    for (const item of itemsToUpdate) {
+                        const { error } = await window.supabaseClient
+                            .from('inventory')
+                            .update({
+                                status: 'available',
+                                last_update: today
+                            })
+                            .eq('id', item.id);
+                        if (error) throw error;
+
+                        await window.api.logMovement(item.id, 'transfer_to_supervisor', `Transferred to supervisor ${supervisor.username} in ${currentDistrict}`);
+                    }
+                    showNotification(`Transferred ${itemsToUpdate.length} item(s) to supervisor.`);
+                    selectedItemIds.clear();
+                    await loadFieldOfficeData();
+                } catch (err) {
+                    console.error(err);
+                    showNotification('Transfer failed: ' + err.message, true);
+                }
+
+            } else if (actionType === 'return_to_admin') {
+                const driver = document.getElementById('driver-name').value.trim();
+                if (!driver) { showNotification('Please enter driver\'s name.'); return; }
+
+                const itemsToUpdate = inventory.filter(item => selectedItemIds.has(item.id) && item.status === 'pending-approval');
+
+                try {
+                    for (const item of itemsToUpdate) {
+                        const { error } = await window.supabaseClient
+                            .from('inventory')
+                            .update({
+                                status: 'available',
+                                district: 'Mbarara',
+                                last_update: today
+                            })
+                            .eq('id', item.id);
+                        if (error) throw error;
+
+                        await window.api.logMovement(item.id, 'return_to_store', `Sent via driver: ${driver}`);
+                    }
+                    showNotification(`Returned ${itemsToUpdate.length} item(s) to admin.`);
+                    selectedItemIds.clear();
+                    await loadFieldOfficeData();
+                } catch (err) {
+                    console.error(err);
+                    showNotification('Return failed: ' + err.message, true);
+                }
+            }
+
+            modal.style.display = 'none';
+        }
+
+        function updateSelectedCount() {
+            document.getElementById('selected-count').textContent = `${selectedItemIds.size} selected`;
+            document.querySelectorAll('.item-checkbox').forEach(cb => {
+                cb.checked = selectedItemIds.has(cb.dataset.id);
+            });
+            const totalVisible = document.querySelectorAll('.item-checkbox').length;
+            const checkedVisible = document.querySelectorAll('.item-checkbox:checked').length;
+            const selectAll = document.getElementById('select-all');
+            if (selectAll) {
+                selectAll.checked = totalVisible > 0 && checkedVisible === totalVisible;
+                selectAll.indeterminate = checkedVisible > 0 && checkedVisible < totalVisible;
+            }
+        }
+
+        function handleCheckboxChange(e) {
+            const cb = e.target;
+            const id = cb.dataset.id;
+            if (cb.checked) selectedItemIds.add(id);
+            else selectedItemIds.delete(id);
+            updateSelectedCount();
+        }
+
+        function handleSelectAll(e) {
+            const checked = e.target.checked;
+            document.querySelectorAll('.item-checkbox').forEach(cb => {
+                cb.checked = checked;
+                const id = cb.dataset.id;
+                if (checked) selectedItemIds.add(id);
+                else selectedItemIds.delete(id);
+            });
+            updateSelectedCount();
+        }
+
+        document.getElementById('search-input').addEventListener('input', (e) => {
+            searchTerm = e.target.value;
+            renderTable();
+        });
+
+        function setupEventListeners() {
+            document.getElementById('logout-btn').onclick = () => { sessionStorage.clear(); window.location.href = 'login.html'; };
+            document.getElementById('district-select').onchange = (e) => setCurrentDistrict(e.target.value);
+            document.getElementById('acknowledge-pending-transfer-btn').onclick = openAcknowledgePendingTransferModal;
+            document.getElementById('transfer-to-supervisor-btn').onclick = openTransferToSupervisorModal;
+            document.getElementById('return-to-admin-btn').onclick = openReturnToAdminModal;
+            document.getElementById('refreshDataBtn').onclick = () => { if (currentDistrict) loadFieldOfficeData(); };
+            document.querySelectorAll('.modal-close').forEach(btn => {
+                btn.onclick = () => btn.closest('.modal').style.display = 'none';
+            });
+            document.getElementById('confirm-bulk-action').onclick = handleBulkActionConfirm;
+
+            document.getElementById('inventory-table-body').addEventListener('change', (e) => {
+                if (e.target.classList.contains('item-checkbox')) handleCheckboxChange(e);
+            });
+            document.getElementById('select-all').addEventListener('change', handleSelectAll);
+        }
+
+        function showNotification(message) {
+            const toast = document.getElementById('notification-toast');
+            toast.textContent = message; toast.classList.add('show');
+            setTimeout(() => toast.classList.remove('show'), 3000);
+        }
+
+        window.handleAcknowledgeReturn = handleAcknowledgeReturn;
+    </script>
+</body>
+</html>

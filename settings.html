@@ -1,0 +1,1660 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="supabase-client.js"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RTV Inventory Hub | Settings</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/papaparse@5.3.0/papaparse.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+        /* [CSS unchanged – same as original settings.html] */
+        :root {
+            --primary: #2563eb;
+            --primary-dark: #1d4ed8;
+            --secondary: #64748b;
+            --success: #10b981;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+            --light: #f8fafc;
+            --dark: #1e293b;
+            --card-bg: #ffffff;
+            --border: #e2e8f0;
+            --sidebar-width: 260px;
+            --header-height: 70px;
+            --border-radius: 12px;
+            --shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            --transition: all 0.3s ease;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background-color: #f1f5f9;
+            color: #334155;
+            line-height: 1.6;
+        }
+
+        .app-container {
+            display: flex;
+            min-height: 100vh;
+        }
+
+        /* Sidebar Styles */
+        .sidebar {
+            width: var(--sidebar-width);
+            background: var(--dark);
+            color: white;
+            height: 100vh;
+            position: fixed;
+            overflow-y: auto;
+            transition: var(--transition);
+            z-index: 1000;
+        }
+         .sidebar-logo {
+            height: 40px;
+            width: 40px;
+            object-fit: contain;
+        }
+        .sidebar-header {
+            padding: 1.5rem 1rem;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .sidebar-header h2 {
+            font-size: 1.25rem;
+            font-weight: 600;
+        }
+
+        .sidebar-menu {
+            padding: 1rem 0;
+        }
+
+        .menu-item {
+            display: flex;
+            align-items: center;
+            padding: 0.75rem 1.5rem;
+            color: #cbd5e1;
+            text-decoration: none;
+            transition: var(--transition);
+            gap: 0.75rem;
+        }
+
+        .menu-item:hover, .menu-item.active {
+            background: rgba(255, 255, 255, 0.1);
+            color: white;
+        }
+
+        .menu-item i {
+            width: 20px;
+            text-align: center;
+        }
+
+        /* Main Content */
+        .main-content {
+            flex: 1;
+            margin-left: var(--sidebar-width);
+            padding: 1.5rem;
+        }
+
+        /* Header */
+        .header {
+            background: white;
+            padding: 1rem 1.5rem;
+            border-radius: var(--border-radius);
+            box-shadow: var(--shadow);
+            margin-bottom: 1.5rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .header-title h1 {
+            font-size: 1.75rem;
+            font-weight: 700;
+            color: var(--dark);
+            margin-bottom: 0.25rem;
+        }
+
+        .header-title p {
+            color: var(--secondary);
+            font-size: 0.9rem;
+        }
+        
+        .header-right {
+             display: flex;
+            align-items: center;
+            gap: 1.5rem;
+        }
+
+        .user-profile {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .avatar {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: var(--primary);
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 600;
+        }
+
+        /* Card Styles */
+        .card {
+            background: var(--card-bg);
+            border-radius: var(--border-radius);
+            box-shadow: var(--shadow);
+            overflow: hidden;
+            margin-bottom: 1.5rem;
+        }
+
+        .card-header {
+            padding: 1.25rem 1.5rem;
+            border-bottom: 1px solid var(--border);
+        }
+        
+        .card-header h3 {
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: var(--dark);
+        }
+
+        .card-body {
+            padding: 1.5rem;
+        }
+
+        /* Buttons */
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            padding: 0.6rem 1.2rem;
+            border-radius: 8px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: var(--transition);
+            border: none;
+            font-size: 0.9rem;
+        }
+
+        .btn-primary { background: var(--primary); color: white; }
+        .btn-primary:hover { background: var(--primary-dark); }
+        .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--secondary); }
+        .btn-outline:hover { background: var(--light); }
+        .btn-danger { background: var(--danger); color: white; }
+        .btn-danger:hover { background: #dc2626; }
+        .btn-success { background: var(--success); color: white; }
+        .btn-success:hover { background: #0da271; }
+        .btn.btn-sm { padding: 0.4rem 0.8rem; font-size: 0.8rem; }
+        .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+
+        /* Table Styles */
+        .table-responsive { overflow-x: auto; }
+        .data-table { width: 100%; border-collapse: collapse; }
+        .data-table th, .data-table td { padding: 1rem 1.25rem; text-align: left; border-bottom: 1px solid var(--border); vertical-align: middle; }
+        .data-table th { background-color: var(--light); font-weight: 600; color: var(--secondary); font-size: 0.9rem; }
+        .data-table tbody tr:hover { background-color: #f8fafc; }
+        .data-table tbody tr.selected { background-color: #fee2e2; }
+        .data-table th:first-child, .data-table td:first-child { width: 1%; padding-right: 0.5rem; }
+        .table-actions { display: flex; gap: 0.5rem; }
+
+        /* Status & District Badges */
+        .badge { display: inline-block; padding: 0.35em 0.65em; font-size: 0.75em; font-weight: 600; line-height: 1; text-align: center; white-space: nowrap; vertical-align: baseline; border-radius: 0.375rem; }
+        .badge-success { color: #065f46; background-color: #d1fae5; }
+        .badge-warning { color: #92400e; background-color: #fef3c7; }
+        .district-badge { background-color: #e0e7ff; color: #3730a3; text-transform: capitalize; }
+
+        /* Alert Messages */
+        .alert { padding: 0.75rem 1rem; border-radius: 8px; margin-bottom: 1rem; display: none; }
+        .alert-success { background-color: #d1fae5; color: #065f46; border: 1px solid #a7f3d0; }
+        .alert-error { background-color: #fee2e2; color: #991b1b; border: 1px solid #fecaca; }
+
+        /* Form Styles */
+        .form-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1.25rem;
+        }
+        .form-group { margin-bottom: 1.25rem; }
+        .form-group.full-width { grid-column: 1 / -1; }
+        .form-group label { display: block; margin-bottom: 0.5rem; font-weight: 500; color: var(--dark); }
+        .form-control { width: 100%; padding: 0.75rem; border: 1px solid var(--border); border-radius: 8px; font-size: 1rem; transition: var(--transition); }
+        .form-control:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1); }
+        .form-control.error { border-color: var(--danger); }
+        .form-text { font-size: 0.8rem; color: var(--secondary); margin-top: 0.25rem; }
+        .password-toggle { position: relative; }
+        .password-toggle .form-control { padding-right: 2.5rem; }
+        .toggle-password { position: absolute; right: 0.75rem; top: 50%; transform: translateY(-50%); background: none; border: none; color: var(--secondary); cursor: pointer; }
+
+        /* Modal Styles */
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(0, 0, 0, 0.5); z-index: 2000; align-items: center; justify-content: center; }
+        .modal-content { background-color: white; border-radius: var(--border-radius); width: 90%; max-width: 600px; box-shadow: var(--shadow); overflow: hidden; max-height: 90vh; display: flex; flex-direction: column; }
+        .modal-header { padding: 1.25rem 1.5rem; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+        .modal-header h3 { font-size: 1.2rem; font-weight: 600; color: var(--dark); }
+        .modal-close { background: none; border: none; font-size: 1.5rem; cursor: pointer; color: var(--secondary); }
+        .modal-body { padding: 1.5rem; overflow-y: auto; flex: 1; min-height: 0; }
+        .modal-footer { padding: 1.25rem 1.5rem; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 0.75rem; }
+
+        /* Table Controls (Search/Filter) */
+        .table-controls { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 1rem; }
+        .search-container { position: relative; flex-grow: 1; max-width: 400px; }
+        .search-input { width: 100%; padding: 0.75rem 1rem 0.75rem 2.5rem; border: 1px solid var(--border); border-radius: 8px; font-size: 0.9rem; }
+        .search-icon { position: absolute; left: 1rem; top: 50%; transform: translateY(-50%); color: var(--secondary); }
+        .table-actions-buttons { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+        
+        /* Settings Tabs */
+        .settings-tabs { display: flex; border-bottom: 2px solid var(--border); margin-bottom: 1.5rem; flex-wrap: wrap;}
+        .settings-tab { padding: 0.75rem 1.5rem; cursor: pointer; border-bottom: 2px solid transparent; font-weight: 500; color: var(--secondary); transition: var(--transition); }
+        .settings-tab:hover { color: var(--primary); }
+        .settings-tab.active { border-bottom-color: var(--primary); color: var(--primary); }
+        .settings-content { display: none; }
+        .settings-content.active { display: block; }
+
+        /* Danger Zone */
+        .danger-zone { border: 2px solid var(--danger); border-radius: var(--border-radius); margin-top: 2rem; }
+        .danger-zone .card-header { background-color: #fee2e2; }
+        .danger-zone .card-header h3 { color: #b91c1c; }
+        .danger-zone p { margin-bottom: 1rem; color: #b91c1c; }
+        
+        /* Bulk Upload Preview */
+        #upload-preview {
+            max-height: 200px; overflow-y: auto; border: 1px solid var(--border);
+            padding: 10px; margin-top: 15px; margin-bottom: 15px; border-radius: 8px;
+        }
+        #upload-preview table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+        #upload-preview th, #upload-preview td { padding: 8px; border: 1px solid #ddd; text-align: left; }
+    </style>
+</head>
+<body>
+    <script>
+        // Security Check
+        const loggedInUser = JSON.parse(sessionStorage.getItem('loggedInUser'));
+        if (!loggedInUser || loggedInUser.role !== 'admin') {
+            window.location.href = 'login.html';
+        }
+    </script>
+    <div class="app-container">
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                 <img src="logo.png" alt="RTV Inventory Hub Logo" class="sidebar-logo">
+                 <h2>RTV Inventory Hub</h2>
+            </div>
+            <nav class="sidebar-menu">
+                <a href="index.html" class="menu-item"><i class="fas fa-home"></i><span>Dashboard</span></a>
+                <a href="inventory.html" class="menu-item"><i class="fas fa-list"></i><span>Inventory</span></a>
+                <a href="supervisor.html" class="menu-item"><i class="fas fa-user-shield"></i><span>Supervisor</span></a>
+                 <a href="field_office.html" class="menu-item"><i class="fas fa-warehouse"></i><span>Field Office</span></a>
+                <a href="transfers.html" class="menu-item"><i class="fas fa-exchange-alt"></i><span>Transfers</span></a>
+                <a href="reports.html" class="menu-item"><i class="fas fa-chart-bar"></i><span>Reports</span></a>
+                <a href="settings.html" class="menu-item active"><i class="fas fa-cog"></i><span>Settings</span></a>
+            </nav>
+        </aside>
+
+        <main class="main-content">
+            <header class="header">
+                <div class="header-title">
+                    <h1>Settings</h1>
+                    <p>Manage system settings and user accounts</p>
+                </div>
+                 <div class="header-right">
+                    <div class="user-profile">
+                        <div class="avatar" id="user-avatar">A</div>
+                        <div>
+                            <div id="user-name">Admin</div>
+                            <small id="user-role">Administrator</small>
+                        </div>
+                    </div>
+                    <button class="btn btn-outline" id="logout-btn"><i class="fas fa-sign-out-alt"></i> Logout</button>
+                </div>
+            </header>
+
+            <div class="settings-tabs">
+                <div class="settings-tab active" data-tab="users">User Management</div>
+                <div class="settings-tab" data-tab="myProfile">My Profile</div>
+                <div class="settings-tab" data-tab="admins">Admin Accounts</div>
+                <div class="settings-tab" data-tab="system">System Configuration</div>
+            </div>
+            
+            <div class="settings-content active" id="usersTab">
+                <div class="card">
+                    <div class="card-header"><h3>Supervisor Accounts</h3></div>
+                    <div class="card-body">
+                        <div class="table-controls">
+                            <div class="search-container">
+                                <input type="text" class="search-input" placeholder="Search supervisors..." id="supervisorSearchInput">
+                                <i class="fas fa-search search-icon"></i>
+                            </div>
+                            <div class="table-actions-buttons">
+                                <button class="btn btn-danger" id="bulkDeleteSupervisorsBtn" style="display: none;">
+                                    <i class="fas fa-trash-alt"></i> Delete Selected
+                                </button>
+                                <button class="btn btn-primary" id="addSupervisorBtn"><i class="fas fa-plus"></i> Add Supervisor</button>
+                            </div>
+                        </div>
+                        <div id="supervisorAlert" class="alert"></div>
+                        <div class="table-responsive">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th><input type="checkbox" id="selectAllSupervisors"></th>
+                                        <th>Supervisor Info</th>
+                                        <th>Contact</th>
+                                        <th>District</th>
+                                        <th>Status</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="supervisorsTableBody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-header"><h3>Field Officer Accounts</h3></div>
+                    <div class="card-body">
+                         <div class="table-controls">
+                            <div class="search-container">
+                                <input type="text" class="search-input" placeholder="Search field officers..." id="fieldOfficerSearchInput">
+                                <i class="fas fa-search search-icon"></i>
+                            </div>
+                            <div class="table-actions-buttons">
+                                <button class="btn btn-danger" id="bulkDeleteFieldOfficersBtn" style="display: none;">
+                                    <i class="fas fa-trash-alt"></i> Delete Selected
+                                </button>
+                                <button class="btn btn-primary" id="addFieldOfficerBtn"><i class="fas fa-plus"></i> Add Field Officer</button>
+                            </div>
+                        </div>
+                        <div id="fieldOfficerAlert" class="alert"></div>
+                        <div class="table-responsive">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th><input type="checkbox" id="selectAllFieldOfficers"></th>
+                                        <th>Field Officer Info</th>
+                                        <th>Contact</th>
+                                        <th>District</th>
+                                        <th>Status</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="fieldOfficersTableBody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="card">
+                    <div class="card-header"><h3>Data Collector Accounts</h3></div>
+                    <div class="card-body">
+                         <div class="table-controls">
+                            <div class="search-container">
+                                <input type="text" class="search-input" placeholder="Search data collectors..." id="dataCollectorSearchInput">
+                                <i class="fas fa-search search-icon"></i>
+                            </div>
+                            <div class="table-actions-buttons">
+                                <button class="btn btn-danger" id="bulkDeleteDataCollectorsBtn" style="display: none;">
+                                    <i class="fas fa-trash-alt"></i> Delete Selected
+                                </button>
+                                <button class="btn btn-primary" id="addDataCollectorBtn"><i class="fas fa-plus"></i> Add Collector</button>
+                                <button class="btn btn-outline" id="bulkUploadCollectorBtn"><i class="fas fa-upload"></i> Bulk Upload</button>
+                            </div>
+                        </div>
+                        <div id="dataCollectorAlert" class="alert"></div>
+                        <div class="table-responsive">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th><input type="checkbox" id="selectAllDataCollectors"></th>
+                                        <th>Collector Info</th>
+                                        <th>Contact Info</th>
+                                        <th>District</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="dataCollectorsTableBody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="settings-content" id="myProfileTab">
+                <div class="card">
+                    <div class="card-header"><h3>Change My Password</h3></div>
+                    <div class="card-body">
+                        <div id="adminAlert" class="alert"></div>
+                        <p class="form-text">Note: You can only change the password for your own account. The primary 'admin' account cannot be deleted.</p>
+                        <form id="adminPasswordForm">
+                            <div class="form-group password-toggle">
+                                <label for="currentPassword">Current Password</label>
+                                <input type="password" class="form-control" id="currentPassword" required>
+                                <button type="button" class="toggle-password"><i class="fas fa-eye"></i></button>
+                            </div>
+                            <div class="form-group password-toggle">
+                                <label for="newPassword">New Password</label>
+                                <input type="password" class="form-control" id="newPassword" required minlength="6">
+                                <button type="button" class="toggle-password"><i class="fas fa-eye"></i></button>
+                                <div class="form-text">Password must be at least 6 characters.</div>
+                            </div>
+                            <div class="form-group password-toggle">
+                                <label for="confirmNewPassword">Confirm New Password</label>
+                                <input type="password" class="form-control" id="confirmNewPassword" required>
+                                <button type="button" class="toggle-password"><i class="fas fa-eye"></i></button>
+                            </div>
+                            <button type="submit" class="btn btn-primary" id="adminPasswordSubmitBtn">
+                                Update Password
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="settings-content" id="adminsTab">
+                <div class="card">
+                    <div class="card-header"><h3>Manage Admin Accounts</h3></div>
+                    <div class="card-body">
+                        <div class="table-controls">
+                             <p class="form-text" style="margin: 0; max-width: 600px;">Add or remove other admin accounts. The primary 'admin' account cannot be deleted.</p>
+                             <button class="btn btn-primary" id="addAdminBtn"><i class="fas fa-plus"></i> Add Admin</button>
+                        </div>
+                        <div id="adminAccountsAlert" class="alert"></div>
+                        <div class="table-responsive">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>Username</th>
+                                        <th>Role</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="adminsTableBody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="settings-content" id="systemTab">
+                <div class="card">
+                    <div class="card-header"><h3>Manage Districts</h3></div>
+                    <div class="card-body">
+                        <div id="districtAlert" class="alert"></div>
+                        <div class="table-responsive" style="max-height: 300px; overflow-y: auto;">
+                            <table class="data-table">
+                                <thead><tr><th>District Name</th><th>Users Assigned</th><th>Action</th></tr></thead>
+                                <tbody id="districtsTableBody"></tbody>
+                            </table>
+                        </div>
+                        <form id="addDistrictForm" style="margin-top: 1.5rem; display: flex; gap: 1rem;">
+                            <input type="text" id="newDistrictName" class="form-control" placeholder="Enter new district name" required>
+                            <button type="submit" class="btn btn-primary">Add District</button>
+                        </form>
+                    </div>
+                </div>
+                <div class="card danger-zone">
+                     <div class="card-header"><h3>Danger Zone</h3></div>
+                     <div class="card-body">
+                         <p>This action will permanently delete all inventory, users, and logs. This cannot be undone.</p>
+                         <button class="btn btn-danger" id="resetDataBtn">Reset Application Data</button>
+                     </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Supervisor Modal -->
+    <div class="modal" id="supervisorModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="supervisorModalTitle">Add Supervisor</h3>
+                <button class="modal-close">&times;</button>
+            </div>
+            <div class="modal-body">
+                <form id="supervisorForm">
+                    <input type="hidden" id="supervisorId">
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label for="supervisorName">Full Name *</label>
+                            <input type="text" class="form-control" id="supervisorName" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="supervisorEmpId">FS ID *</label>
+                            <input type="text" class="form-control" id="supervisorEmpId" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="supervisorEmail">Email *</label>
+                            <input type="email" class="form-control" id="supervisorEmail" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="supervisorPhone">Phone Number</label>
+                            <input type="tel" class="form-control" id="supervisorPhone">
+                        </div>
+                        <div class="form-group full-width">
+                            <hr style="border: none; border-top: 1px solid var(--border); margin: 1rem 0;">
+                            <h4>Login Credentials</h4>
+                        </div>
+                        <div class="form-group">
+                            <label for="supervisorUsername">Username *</label>
+                            <input type="text" class="form-control" id="supervisorUsername" required>
+                        </div>
+                        <div class="form-group password-toggle">
+                            <label for="supervisorPassword">Password *</label>
+                            <input type="password" class="form-control" id="supervisorPassword">
+                            <button type="button" class="toggle-password"><i class="fas fa-eye"></i></button>
+                            <div class="form-text">Required for new users. Leave blank to keep current password.</div>
+                        </div>
+                        <div class="form-group">
+                            <label for="supervisorDistrict">District *</label>
+                            <select class="form-control" id="supervisorDistrict" required></select>
+                        </div>
+                        <div class="form-group">
+                            <label for="supervisorStatus">Status *</label>
+                            <select class="form-control" id="supervisorStatus" required>
+                                <option value="active">Active</option>
+                                <option value="inactive">Inactive</option>
+                            </select>
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline modal-close">Cancel</button>
+                <button type="submit" form="supervisorForm" class="btn btn-primary">Save Supervisor</button>
+            </div>
+        </div>
+    </div>
+    <!-- Field Officer Modal -->
+    <div class="modal" id="fieldOfficerModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="fieldOfficerModalTitle">Add Field Officer</h3>
+                <button class="modal-close">&times;</button>
+            </div>
+            <div class="modal-body">
+                <form id="fieldOfficerForm">
+                    <input type="hidden" id="fieldOfficerId">
+                     <div class="form-grid">
+                        <div class="form-group">
+                            <label for="fieldOfficerName">Full Name *</label>
+                            <input type="text" class="form-control" id="fieldOfficerName" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="fieldOfficerEmpId">Field Officer ID *</label>
+                            <input type="text" class="form-control" id="fieldOfficerEmpId" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="fieldOfficerEmail">Email *</label>
+                            <input type="email" class="form-control" id="fieldOfficerEmail" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="fieldOfficerPhone">Phone Number</label>
+                            <input type="tel" class="form-control" id="fieldOfficerPhone">
+                        </div>
+                        <div class="form-group full-width">
+                            <hr style="border: none; border-top: 1px solid var(--border); margin: 1rem 0;">
+                            <h4>Login Credentials</h4>
+                        </div>
+                        <div class="form-group">
+                           <label for="fieldOfficerUsername">Username *</label>
+                           <input type="text" class="form-control" id="fieldOfficerUsername" required>
+                       </div>
+                       <div class="form-group password-toggle">
+                           <label for="fieldOfficerPassword">Password *</label>
+                           <input type="password" class="form-control" id="fieldOfficerPassword">
+                           <button type="button" class="toggle-password"><i class="fas fa-eye"></i></button>
+                           <div class="form-text">Required for new users. Leave blank to keep current password.</div>
+                       </div>
+                       <div class="form-group">
+                           <label for="fieldOfficerDistrict">District *</label>
+                           <select class="form-control" id="fieldOfficerDistrict" required></select>
+                       </div>
+                       <div class="form-group">
+                           <label for="fieldOfficerStatus">Status *</label>
+                           <select class="form-control" id="fieldOfficerStatus" required>
+                               <option value="active">Active</option>
+                               <option value="inactive">Inactive</option>
+                           </select>
+                       </div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline modal-close">Cancel</button>
+                <button type="submit" form="fieldOfficerForm" class="btn btn-primary">Save Field Officer</button>
+            </div>
+        </div>
+    </div>
+    <!-- Data Collector Modal -->
+    <div class="modal" id="dataCollectorModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="dataCollectorModalTitle">Add Data Collector</h3>
+                <button class="modal-close">&times;</button>
+            </div>
+            <div class="modal-body">
+                <form id="dataCollectorForm">
+                    <input type="hidden" id="dataCollectorId">
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label for="dataCollectorName">Full Name *</label>
+                            <input type="text" class="form-control" id="dataCollectorName" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="dataCollectorEmpId">EM_No *</label>
+                            <input type="text" class="form-control" id="dataCollectorEmpId" required placeholder="e.g., DC-001">
+                        </div>
+                        <div class="form-group">
+                            <label for="dataCollectorPhone">Contact Number *</label>
+                            <input type="tel" class="form-control" id="dataCollectorPhone" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="dataCollectorEmail">Email</label>
+                            <input type="email" class="form-control" id="dataCollectorEmail">
+                        </div>
+                        <div class="form-group full-width">
+                            <label for="dataCollectorDistrict">District *</label>
+                            <select class="form-control" id="dataCollectorDistrict" required></select>
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline modal-close">Cancel</button>
+                <button type="submit" form="dataCollectorForm" class="btn btn-primary">Save Collector</button>
+            </div>
+        </div>
+    </div>
+    <!-- Bulk Upload Collector Modal -->
+    <div id="bulkUploadCollectorModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Bulk Upload Data Collectors</h3>
+                <button class="modal-close">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p>Upload a CSV or XLSX file. Required columns: <strong>EM_No, Name, Contact, District</strong>. Optional: <strong>Email</strong>.</p>
+                <div class="form-group">
+                    <label for="collector-file-upload">Choose File</label>
+                    <input type="file" class="form-control" id="collector-file-upload" accept=".csv, .xlsx, .xls">
+                </div>
+                <div id="upload-preview" style="display: none;"></div>
+            </div>
+            <div class="modal-footer">
+                <a href="data:text/csv;charset=utf-8,EM_No,Name,Contact,District,Email%0ADC-DEMO-1,Jane Doe,0700123456,Kagadi,jane.doe@example.com" download="datacollector_template.csv" class="btn btn-outline">
+                    <i class="fas fa-download"></i> Download Template
+                </a>
+                <button type="button" class="btn btn-success" id="confirm-collector-upload" disabled>
+                    <i class="fas fa-check"></i> Process Upload
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Admin Modal -->
+    <div class="modal" id="adminModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="adminModalTitle">Add Admin Account</h3>
+                <button class="modal-close">&times;</button>
+            </div>
+            <div class="modal-body">
+                <form id="adminForm">
+                    <div class="form-group">
+                        <label for="adminUsername">Username *</label>
+                        <input type="text" class="form-control" id="adminUsername" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="adminEmail">Email *</label>
+                        <input type="email" class="form-control" id="adminEmail" required>
+                    </div>
+                    <div class="form-group password-toggle">
+                        <label for="adminPassword">Password *</label>
+                        <input type="password" class="form-control" id="adminPassword" required minlength="6">
+                        <button type="button" class="toggle-password"><i class="fas fa-eye"></i></button>
+                        <div class="form-text">Password must be at least 6 characters.</div>
+                    </div>
+                    <div class="form-group password-toggle">
+                        <label for="adminConfirmPassword">Confirm Password *</label>
+                        <input type="password" class="form-control" id="adminConfirmPassword" required>
+                        <button type="button" class="toggle-password"><i class="fas fa-eye"></i></button>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline modal-close">Cancel</button>
+                <button type="submit" form="adminForm" class="btn btn-primary">Save Admin</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Delete Confirmation Modal -->
+    <div class="modal" id="deleteModal">
+        <div class="modal-content" style="max-width: 450px;">
+            <div class="modal-header"><h3>Confirm Deletion</h3><button class="modal-close">&times;</button></div>
+            <div class="modal-body">
+                <p>Are you sure you want to delete <strong id="deleteObjectName">this item</strong>? This action cannot be undone.</p>
+            </div>
+            <div class="modal-footer">
+                 <button type="button" class="btn btn-outline modal-close">Cancel</button>
+                 <button class="btn btn-danger" id="confirmDeleteBtn">Delete</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        (function() {
+            // ---------- Supabase setup ----------
+            const supabase = window.supabaseClient;
+            const loggedInUser = JSON.parse(sessionStorage.getItem('loggedInUser'));
+
+            // UI elements
+            document.getElementById('user-name').textContent = loggedInUser.username;
+            document.getElementById('user-avatar').textContent = loggedInUser.username.charAt(0).toUpperCase();
+
+            // ---------- State for bulk selection ----------
+            let selectedSupervisors = new Set();
+            let selectedFieldOfficers = new Set();
+            let selectedDataCollectors = new Set();
+
+            // ---------- Helper: show alerts ----------
+            function showAlert(alertId, type, message) {
+                const alertBox = document.getElementById(alertId);
+                alertBox.className = `alert alert-${type}`;
+                alertBox.textContent = message;
+                alertBox.style.display = 'block';
+                setTimeout(() => { alertBox.style.display = 'none'; }, 5000);
+            }
+
+            // ---------- Load districts into dropdowns ----------
+            async function loadDistricts() {
+                const { data: districts, error } = await supabase.from('districts').select('name').order('name');
+                if (error) {
+                    console.error('Error loading districts:', error);
+                    return [];
+                }
+                return districts.map(d => d.name);
+            }
+
+            async function populateDistrictDropdowns() {
+                const districts = await loadDistricts();
+                const optionsHTML = districts.map(d => `<option value="${d}">${d}</option>`).join('');
+                document.getElementById('supervisorDistrict').innerHTML = '<option value="">Select District</option>' + optionsHTML;
+                document.getElementById('fieldOfficerDistrict').innerHTML = '<option value="">Select District</option>' + optionsHTML;
+                document.getElementById('dataCollectorDistrict').innerHTML = '<option value="">Select District</option>' + optionsHTML;
+            }
+
+            // ---------- Render functions ----------
+            async function renderSupervisorsTable() {
+                const { data: supervisors, error } = await supabase
+                    .from('profiles')
+                    .select('*')
+                    .eq('role', 'supervisor')
+                    .order('username');
+
+                if (error) return showAlert('supervisorAlert', 'error', 'Failed to load supervisors.');
+
+                const tbody = document.getElementById('supervisorsTableBody');
+                const searchTerm = document.getElementById('supervisorSearchInput').value.toLowerCase();
+                const filtered = supervisors.filter(s => 
+                    s.username.toLowerCase().includes(searchTerm) || 
+                    (s.emp_id || '').toLowerCase().includes(searchTerm) ||
+                    (s.email || '').toLowerCase().includes(searchTerm)
+                );
+
+                tbody.innerHTML = filtered.map(s => {
+                    const isSelected = selectedSupervisors.has(s.id);
+                    return `
+                    <tr data-id="${s.id}" class="${isSelected ? 'selected' : ''}">
+                        <td><input type="checkbox" class="supervisor-checkbox" data-id="${s.id}" ${isSelected ? 'checked' : ''}></td>
+                        <td>
+                            <div><strong>${s.username}</strong></div>
+                            <small style="color: var(--secondary);">ID: ${s.emp_id || 'N/A'} | User: ${s.username}</small>
+                        </td>
+                        <td>
+                            <div>${s.email || 'N/A'}</div>
+                            <small style="color: var(--secondary);">${s.phone || 'N/A'}</small>
+                        </td>
+                        <td><span class="badge district-badge">${s.district || 'N/A'}</span></td>
+                        <td><span class="badge ${s.status === 'active' ? 'badge-success' : 'badge-warning'}">${s.status || 'active'}</span></td>
+                        <td class="table-actions">
+                            <button class="btn btn-sm btn-outline edit-supervisor-btn">Edit</button>
+                            <button class="btn btn-sm btn-danger delete-supervisor-btn">Delete</button>
+                        </td>
+                    </tr>`;
+                }).join('') || '<tr><td colspan="6" style="text-align: center;">No supervisors found.</td></tr>';
+                updateBulkActionUI('supervisor');
+            }
+
+            async function renderFieldOfficersTable() {
+                const { data: officers, error } = await supabase
+                    .from('profiles')
+                    .select('*')
+                    .eq('role', 'field_officer')
+                    .order('username');
+
+                if (error) return showAlert('fieldOfficerAlert', 'error', 'Failed to load field officers.');
+
+                const tbody = document.getElementById('fieldOfficersTableBody');
+                const searchTerm = document.getElementById('fieldOfficerSearchInput').value.toLowerCase();
+                const filtered = officers.filter(o => 
+                    o.username.toLowerCase().includes(searchTerm) || 
+                    (o.emp_id || '').toLowerCase().includes(searchTerm) ||
+                    (o.email || '').toLowerCase().includes(searchTerm)
+                );
+
+                tbody.innerHTML = filtered.map(o => {
+                    const isSelected = selectedFieldOfficers.has(o.id);
+                    return `
+                    <tr data-id="${o.id}" class="${isSelected ? 'selected' : ''}">
+                        <td><input type="checkbox" class="fieldOfficer-checkbox" data-id="${o.id}" ${isSelected ? 'checked' : ''}></td>
+                        <td>
+                            <div><strong>${o.username}</strong></div>
+                            <small style="color: var(--secondary);">ID: ${o.emp_id || 'N/A'}</small>
+                        </td>
+                        <td>
+                            <div>${o.email || 'N/A'}</div>
+                            <small style="color: var(--secondary);">${o.phone || 'N/A'}</small>
+                        </td>
+                        <td><span class="badge district-badge">${o.district || 'N/A'}</span></td>
+                        <td><span class="badge ${o.status === 'active' ? 'badge-success' : 'badge-warning'}">${o.status || 'active'}</span></td>
+                        <td class="table-actions">
+                            <button class="btn btn-sm btn-outline edit-fieldOfficer-btn">Edit</button>
+                            <button class="btn btn-sm btn-danger delete-fieldOfficer-btn">Delete</button>
+                        </td>
+                    </tr>`;
+                }).join('') || '<tr><td colspan="6" style="text-align: center;">No field officers found.</td></tr>';
+                updateBulkActionUI('fieldOfficer');
+            }
+
+            async function renderDataCollectorsTable() {
+                const { data: collectors, error } = await supabase
+                    .from('data_collectors')
+                    .select('*')
+                    .order('name');
+
+                if (error) return showAlert('dataCollectorAlert', 'error', 'Failed to load data collectors.');
+
+                const tbody = document.getElementById('dataCollectorsTableBody');
+                const searchTerm = document.getElementById('dataCollectorSearchInput').value.toLowerCase();
+                const filtered = collectors.filter(c => 
+                    c.name.toLowerCase().includes(searchTerm) || 
+                    (c.emp_id || '').toLowerCase().includes(searchTerm) ||
+                    (c.district || '').toLowerCase().includes(searchTerm)
+                );
+
+                tbody.innerHTML = filtered.map(c => {
+                    const isSelected = selectedDataCollectors.has(c.id);
+                    return `
+                    <tr data-id="${c.id}" class="${isSelected ? 'selected' : ''}">
+                        <td><input type="checkbox" class="dataCollector-checkbox" data-id="${c.id}" ${isSelected ? 'checked' : ''}></td>
+                        <td>
+                            <div><strong>${c.name}</strong></div>
+                            <small style="color: var(--secondary);">EM_No: ${c.emp_id}</small>
+                        </td>
+                        <td>
+                            <div>${c.email || 'N/A'}</div>
+                            <small style="color: var(--secondary);">${c.phone || 'N/A'}</small>
+                        </td>
+                        <td><span class="badge district-badge">${c.district || 'N/A'}</span></td>
+                        <td class="table-actions">
+                            <button class="btn btn-sm btn-outline edit-datacollector-btn">Edit</button>
+                            <button class="btn btn-sm btn-danger delete-datacollector-btn">Delete</button>
+                        </td>
+                    </tr>`;
+                }).join('') || '<tr><td colspan="5" style="text-align: center;">No data collectors found.</td></tr>';
+                updateBulkActionUI('dataCollector');
+            }
+
+            async function renderAdminsTable() {
+                const { data: admins, error } = await supabase
+                    .from('profiles')
+                    .select('*')
+                    .eq('role', 'admin')
+                    .order('username');
+
+                if (error) return showAlert('adminAccountsAlert', 'error', 'Failed to load admin accounts.');
+
+                const tbody = document.getElementById('adminsTableBody');
+                tbody.innerHTML = admins.map(admin => `
+                    <tr data-id="${admin.id}">
+                        <td>${admin.username}</td>
+                        <td>${admin.id === loggedInUser.id ? 'Primary Admin' : 'Admin'}</td>
+                        <td class="table-actions">
+                            <button class="btn btn-sm btn-danger delete-admin-btn" 
+                                ${admin.id === loggedInUser.id ? 'disabled title="Cannot delete your own account"' : ''}>
+                                Delete
+                            </button>
+                        </td>
+                    </tr>
+                `).join('') || '<tr><td colspan="3" style="text-align: center;">No admin accounts found.</td></tr>';
+            }
+
+            async function renderDistrictsTable() {
+                const districts = await loadDistricts();
+                // Count users per district (active profiles)
+                const { data: profiles } = await supabase.from('profiles').select('district, status').eq('status', 'active');
+                const userCountMap = new Map();
+                profiles?.forEach(p => userCountMap.set(p.district, (userCountMap.get(p.district) || 0) + 1));
+
+                const tbody = document.getElementById('districtsTableBody');
+                tbody.innerHTML = districts.map(d => `
+                    <tr data-name="${d}">
+                        <td>${d}</td>
+                        <td>${userCountMap.get(d) || 0} user(s)</td>
+                        <td class="table-actions">
+                            <button class="btn btn-sm btn-danger delete-district-btn" ${userCountMap.get(d) > 0 ? 'disabled title="Cannot delete district with assigned active users"' : ''}>Delete</button>
+                        </td>
+                    </tr>
+                `).join('') || '<tr><td colspan="3" style="text-align: center;">No districts found.</td></tr>';
+            }
+
+            // ---------- Bulk action helpers ----------
+            function getSelectedSet(userType) {
+                if (userType === 'supervisor') return selectedSupervisors;
+                if (userType === 'fieldOfficer') return selectedFieldOfficers;
+                if (userType === 'dataCollector') return selectedDataCollectors;
+                return new Set();
+            }
+
+            function updateBulkActionUI(userType) {
+                const selectedSet = getSelectedSet(userType);
+                const btn = document.getElementById(`bulkDelete${userType.charAt(0).toUpperCase() + userType.slice(1)}sBtn`);
+                const selectAllCheckbox = document.getElementById(`selectAll${userType.charAt(0).toUpperCase() + userType.slice(1)}s`);
+                const tableBody = document.getElementById(`${userType}sTableBody`);
+
+                if (selectedSet.size > 0) {
+                    btn.style.display = 'inline-flex';
+                    btn.textContent = `Delete Selected (${selectedSet.size})`;
+                } else {
+                    btn.style.display = 'none';
+                }
+
+                const visibleCheckboxes = tableBody.querySelectorAll(`.${userType}-checkbox`);
+                if (visibleCheckboxes.length > 0) {
+                    selectAllCheckbox.checked = Array.from(visibleCheckboxes).every(cb => cb.checked);
+                } else {
+                    selectAllCheckbox.checked = false;
+                }
+            }
+
+            function handleCheckboxClick(checkbox, userType) {
+                const id = checkbox.dataset.id;
+                const selectedSet = getSelectedSet(userType);
+                const row = checkbox.closest('tr');
+                if (checkbox.checked) {
+                    selectedSet.add(id);
+                    row.classList.add('selected');
+                } else {
+                    selectedSet.delete(id);
+                    row.classList.remove('selected');
+                }
+                updateBulkActionUI(userType);
+            }
+
+            function handleSelectAll(e, userType) {
+                const isChecked = e.target.checked;
+                const selectedSet = getSelectedSet(userType);
+                const tableBody = document.getElementById(`${userType}sTableBody`);
+                tableBody.querySelectorAll(`.${userType}-checkbox`).forEach(checkbox => {
+                    const id = checkbox.dataset.id;
+                    const row = checkbox.closest('tr');
+                    checkbox.checked = isChecked;
+                    if (isChecked) {
+                        selectedSet.add(id);
+                        row.classList.add('selected');
+                    } else {
+                        selectedSet.delete(id);
+                        row.classList.remove('selected');
+                    }
+                });
+                updateBulkActionUI(userType);
+            }
+
+            // ---------- Delete confirmation modal ----------
+            let deleteCallback = null;
+            function openDeleteModal(name, callback) {
+                document.getElementById('deleteObjectName').textContent = name;
+                deleteCallback = callback;
+                document.getElementById('deleteModal').style.display = 'flex';
+            }
+
+            document.getElementById('confirmDeleteBtn').onclick = () => {
+                if (deleteCallback) deleteCallback();
+                document.getElementById('deleteModal').style.display = 'none';
+            };
+
+            // ---------- User CRUD operations ----------
+            async function saveUser(userType, event) {
+                event.preventDefault();
+                const isSupervisor = userType === 'supervisor';
+                const isFieldOfficer = userType === 'fieldOfficer';
+                const role = isSupervisor ? 'supervisor' : (isFieldOfficer ? 'field_officer' : null);
+                if (!role) return;
+
+                const id = document.getElementById(`${userType}Id`).value;
+                const username = document.getElementById(`${userType}Username`).value.trim();
+                const name = document.getElementById(`${userType}Name`).value.trim();
+                const empId = document.getElementById(`${userType}EmpId`).value.trim();
+                const email = document.getElementById(`${userType}Email`).value.trim().toLowerCase();
+                const phone = document.getElementById(`${userType}Phone`).value.trim();
+                const district = document.getElementById(`${userType}District`).value;
+                const status = document.getElementById(`${userType}Status`).value;
+                const password = document.getElementById(`${userType}Password`).value;
+
+                if (!username || !name || !empId || !email || !district) {
+                    return showAlert(`${userType}Alert`, 'error', 'Please fill all required fields.');
+                }
+
+                const profileData = {
+                    username: name,
+                    email: email,
+                    phone: phone,
+                    district: district,
+                    role: role,
+                    status: status
+                };
+
+                if (id) { // Edit existing user
+                    // Update profile
+                    const { error: updateError } = await supabase
+                        .from('profiles')
+                        .update(profileData)
+                        .eq('id', id);
+                    if (updateError) {
+                        return showAlert(`${userType}Alert`, 'error', updateError.message);
+                    }
+
+                    // Update password if provided
+                    if (password) {
+                        const { error: authError } = await supabase.auth.admin.updateUserById(id, { password: password });
+                        if (authError) {
+                            showAlert(`${userType}Alert`, 'error', 'Profile updated but password change failed: ' + authError.message);
+                        }
+                    }
+
+                    showAlert(`${userType}Alert`, 'success', 'User updated successfully.');
+                } else { // Add new user
+                    // Create auth user
+                    const { data: authData, error: signUpError } = await supabase.auth.signUp({
+                        email: email,
+                        password: password,
+                        options: {
+                            data: { username: name, role: role }
+                        }
+                    });
+                    if (signUpError) {
+                        return showAlert(`${userType}Alert`, 'error', signUpError.message);
+                    }
+
+                    // Insert profile (id matches auth.uid)
+                    const newProfile = {
+                        id: authData.user.id,
+                        ...profileData
+                    };
+                    const { error: insertError } = await supabase.from('profiles').insert([newProfile]);
+                    if (insertError) {
+                        // Attempt to clean up auth user? (difficult from client)
+                        return showAlert(`${userType}Alert`, 'error', 'Profile creation failed: ' + insertError.message);
+                    }
+                    showAlert(`${userType}Alert`, 'success', 'User added successfully.');
+                }
+
+                document.getElementById(`${userType}Modal`).style.display = 'none';
+                renderSupervisorsTable();
+                renderFieldOfficersTable();
+                renderAdminsTable();
+                renderDistrictsTable();
+            }
+
+            async function deleteUser(userType, userId, userName) {
+                // Soft delete: set status to 'inactive'
+                const { error } = await supabase
+                    .from('profiles')
+                    .update({ status: 'inactive' })
+                    .eq('id', userId);
+                if (error) {
+                    showAlert(`${userType}Alert`, 'error', 'Failed to deactivate user: ' + error.message);
+                } else {
+                    showAlert(`${userType}Alert`, 'success', `User ${userName} deactivated.`);
+                    // Remove from selection set
+                    getSelectedSet(userType).delete(userId);
+                    renderSupervisorsTable();
+                    renderFieldOfficersTable();
+                    renderAdminsTable();
+                }
+            }
+
+            // ---------- Data Collector CRUD ----------
+            async function saveDataCollector(event) {
+                event.preventDefault();
+                const id = document.getElementById('dataCollectorId').value;
+                const name = document.getElementById('dataCollectorName').value.trim();
+                const empId = document.getElementById('dataCollectorEmpId').value.trim();
+                const phone = document.getElementById('dataCollectorPhone').value.trim();
+                const email = document.getElementById('dataCollectorEmail').value.trim();
+                const district = document.getElementById('dataCollectorDistrict').value;
+
+                if (!name || !empId || !phone || !district) {
+                    return showAlert('dataCollectorAlert', 'error', 'Please fill all required fields.');
+                }
+
+                const collectorData = { name, phone, email, district };
+
+                if (id) { // edit
+                    const { error } = await supabase
+                        .from('data_collectors')
+                        .update(collectorData)
+                        .eq('id', id);
+                    if (error) return showAlert('dataCollectorAlert', 'error', error.message);
+                } else { // add
+                    const { error } = await supabase
+                        .from('data_collectors')
+                        .insert([collectorData]);
+                    if (error) return showAlert('dataCollectorAlert', 'error', error.message);
+                }
+
+                document.getElementById('dataCollectorModal').style.display = 'none';
+                renderDataCollectorsTable();
+                showAlert('dataCollectorAlert', 'success', 'Data collector saved.');
+            }
+
+            async function deleteDataCollector(collectorId, collectorName) {
+                const { error } = await supabase
+                    .from('data_collectors')
+                    .delete()
+                    .eq('id', collectorId);
+                if (error) {
+                    showAlert('dataCollectorAlert', 'error', error.message);
+                } else {
+                    showAlert('dataCollectorAlert', 'success', `Data collector ${collectorName} deleted.`);
+                    selectedDataCollectors.delete(collectorId);
+                    renderDataCollectorsTable();
+                }
+            }
+
+            // ---------- Admin account (add only) ----------
+            async function saveAdmin(event) {
+                event.preventDefault();
+                const username = document.getElementById('adminUsername').value.trim();
+                const email = document.getElementById('adminEmail').value.trim();
+                const password = document.getElementById('adminPassword').value;
+                const confirm = document.getElementById('adminConfirmPassword').value;
+
+                if (!username || !email || !password || !confirm) {
+                    return showAlert('adminAccountsAlert', 'error', 'All fields are required.');
+                }
+                if (password !== confirm) {
+                    return showAlert('adminAccountsAlert', 'error', 'Passwords do not match.');
+                }
+
+                // Create auth user
+                const { data: authData, error: signUpError } = await supabase.auth.signUp({
+                    email: email,
+                    password: password,
+                    options: { data: { username: username, role: 'admin' } }
+                });
+                if (signUpError) return showAlert('adminAccountsAlert', 'error', signUpError.message);
+
+                // Create profile
+                const profile = {
+                    id: authData.user.id,
+                    username: username,
+                    email: email,
+                    role: 'admin',
+                    status: 'active'
+                };
+                const { error: insertError } = await supabase.from('profiles').insert([profile]);
+                if (insertError) {
+                    // Could attempt to delete auth user? not easy.
+                    return showAlert('adminAccountsAlert', 'error', 'Profile creation failed: ' + insertError.message);
+                }
+
+                document.getElementById('adminModal').style.display = 'none';
+                renderAdminsTable();
+                showAlert('adminAccountsAlert', 'success', 'Admin account added.');
+            }
+
+            // ---------- Password change for current admin ----------
+            async function handlePasswordChange(event) {
+                event.preventDefault();
+                const current = document.getElementById('currentPassword').value;
+                const newPass = document.getElementById('newPassword').value;
+                const confirm = document.getElementById('confirmNewPassword').value;
+
+                if (newPass !== confirm) {
+                    return showAlert('adminAlert', 'error', 'New passwords do not match.');
+                }
+
+                // Verify current password by attempting to sign in
+                const { error: signInError } = await supabase.auth.signInWithPassword({
+                    email: loggedInUser.email,
+                    password: current
+                });
+                if (signInError) {
+                    return showAlert('adminAlert', 'error', 'Current password is incorrect.');
+                }
+
+                // Update password
+                const { error: updateError } = await supabase.auth.updateUser({ password: newPass });
+                if (updateError) {
+                    showAlert('adminAlert', 'error', updateError.message);
+                } else {
+                    showAlert('adminAlert', 'success', 'Password updated successfully.');
+                    document.getElementById('adminPasswordForm').reset();
+                }
+            }
+
+            // ---------- District management ----------
+            async function addDistrict(event) {
+                event.preventDefault();
+                const name = document.getElementById('newDistrictName').value.trim();
+                if (!name) return;
+
+                // Check if exists
+                const { data: existing } = await supabase
+                    .from('districts')
+                    .select('name')
+                    .eq('name', name)
+                    .maybeSingle();
+                if (existing) {
+                    return showAlert('districtAlert', 'error', 'District already exists.');
+                }
+
+                const { error } = await supabase
+                    .from('districts')
+                    .insert([{ name }]);
+                if (error) {
+                    showAlert('districtAlert', 'error', error.message);
+                } else {
+                    showAlert('districtAlert', 'success', 'District added.');
+                    document.getElementById('newDistrictName').value = '';
+                    renderDistrictsTable();
+                    populateDistrictDropdowns();
+                }
+            }
+
+            async function deleteDistrict(districtName) {
+                // Check if any active users in this district
+                const { count, error: countError } = await supabase
+                    .from('profiles')
+                    .select('*', { count: 'exact', head: true })
+                    .eq('district', districtName)
+                    .eq('status', 'active');
+                if (countError) return showAlert('districtAlert', 'error', countError.message);
+                if (count > 0) {
+                    return showAlert('districtAlert', 'error', 'Cannot delete district with active users.');
+                }
+
+                const { error } = await supabase
+                    .from('districts')
+                    .delete()
+                    .eq('name', districtName);
+                if (error) {
+                    showAlert('districtAlert', 'error', error.message);
+                } else {
+                    showAlert('districtAlert', 'success', 'District deleted.');
+                    renderDistrictsTable();
+                    populateDistrictDropdowns();
+                }
+            }
+
+            // ---------- Event listeners setup ----------
+            function setupEventListeners() {
+                document.getElementById('logout-btn').addEventListener('click', () => {
+                    sessionStorage.removeItem('loggedInUser');
+                    window.location.href = 'login.html';
+                });
+
+                // Tabs
+                document.querySelectorAll('.settings-tab').forEach(tab => {
+                    tab.addEventListener('click', function() {
+                        document.querySelectorAll('.settings-tab, .settings-content').forEach(el => el.classList.remove('active'));
+                        this.classList.add('active');
+                        document.getElementById(this.dataset.tab + 'Tab').classList.add('active');
+                    });
+                });
+
+                // Modals close
+                document.querySelectorAll('.modal-close').forEach(btn => {
+                    btn.addEventListener('click', e => e.target.closest('.modal').style.display = 'none');
+                });
+
+                // Supervisor
+                document.getElementById('addSupervisorBtn').addEventListener('click', () => {
+                    document.getElementById('supervisorForm').reset();
+                    document.getElementById('supervisorId').value = '';
+                    document.getElementById('supervisorModalTitle').textContent = 'Add Supervisor';
+                    document.getElementById('supervisorModal').style.display = 'flex';
+                });
+                document.getElementById('supervisorForm').addEventListener('submit', e => saveUser('supervisor', e));
+                document.getElementById('supervisorsTableBody').addEventListener('click', e => {
+                    const btn = e.target.closest('button');
+                    if (!btn) return;
+                    const row = btn.closest('tr');
+                    const id = row.dataset.id;
+                    if (btn.classList.contains('edit-supervisor-btn')) {
+                        // Fetch and populate for edit
+                        supabase.from('profiles').select('*').eq('id', id).single().then(({ data, error }) => {
+                            if (error) return;
+                            document.getElementById('supervisorId').value = data.id;
+                            document.getElementById('supervisorName').value = data.username;
+                            
+                            document.getElementById('supervisorEmail').value = data.email || '';
+                            document.getElementById('supervisorPhone').value = data.phone || '';
+                            document.getElementById('supervisorUsername').value = data.username;
+                            document.getElementById('supervisorDistrict').value = data.district || '';
+                            document.getElementById('supervisorStatus').value = data.status || 'active';
+                            document.getElementById('supervisorPassword').value = '';
+                            document.getElementById('supervisorPassword').required = false;
+                            document.getElementById('supervisorModalTitle').textContent = 'Edit Supervisor';
+                            document.getElementById('supervisorModal').style.display = 'flex';
+                        });
+                    } else if (btn.classList.contains('delete-supervisor-btn')) {
+                        const name = row.querySelector('td:nth-child(2) strong').textContent;
+                        openDeleteModal(`supervisor ${name}`, () => deleteUser('supervisor', id, name));
+                    }
+                });
+                document.getElementById('supervisorSearchInput').addEventListener('input', () => {
+                    selectedSupervisors.clear();
+                    renderSupervisorsTable();
+                });
+                document.getElementById('selectAllSupervisors').addEventListener('change', e => handleSelectAll(e, 'supervisor'));
+                document.getElementById('bulkDeleteSupervisorsBtn').addEventListener('click', () => {
+                    if (selectedSupervisors.size === 0) return;
+                    openDeleteModal(`${selectedSupervisors.size} supervisors`, async () => {
+                        for (const id of selectedSupervisors) {
+                            await supabase.from('profiles').update({ status: 'inactive' }).eq('id', id);
+                        }
+                        selectedSupervisors.clear();
+                        renderSupervisorsTable();
+                        showAlert('supervisorAlert', 'success', 'Selected supervisors deactivated.');
+                    });
+                });
+
+                // Field Officer (similar)
+                document.getElementById('addFieldOfficerBtn').addEventListener('click', () => {
+                    document.getElementById('fieldOfficerForm').reset();
+                    document.getElementById('fieldOfficerId').value = '';
+                    document.getElementById('fieldOfficerModalTitle').textContent = 'Add Field Officer';
+                    document.getElementById('fieldOfficerModal').style.display = 'flex';
+                });
+                document.getElementById('fieldOfficerForm').addEventListener('submit', e => saveUser('fieldOfficer', e));
+                document.getElementById('fieldOfficersTableBody').addEventListener('click', e => {
+                    const btn = e.target.closest('button');
+                    if (!btn) return;
+                    const row = btn.closest('tr');
+                    const id = row.dataset.id;
+                    if (btn.classList.contains('edit-fieldOfficer-btn')) {
+                        supabase.from('profiles').select('*').eq('id', id).single().then(({ data, error }) => {
+                            if (error) return;
+                            document.getElementById('fieldOfficerId').value = data.id;
+                            document.getElementById('fieldOfficerName').value = data.username;
+                                                       document.getElementById('fieldOfficerEmail').value = data.email || '';
+                            document.getElementById('fieldOfficerPhone').value = data.phone || '';
+                            document.getElementById('fieldOfficerUsername').value = data.username;
+                            document.getElementById('fieldOfficerDistrict').value = data.district || '';
+                            document.getElementById('fieldOfficerStatus').value = data.status || 'active';
+                            document.getElementById('fieldOfficerPassword').value = '';
+                            document.getElementById('fieldOfficerPassword').required = false;
+                            document.getElementById('fieldOfficerModalTitle').textContent = 'Edit Field Officer';
+                            document.getElementById('fieldOfficerModal').style.display = 'flex';
+                        });
+                    } else if (btn.classList.contains('delete-fieldOfficer-btn')) {
+                        const name = row.querySelector('td:nth-child(2) strong').textContent;
+                        openDeleteModal(`field officer ${name}`, () => deleteUser('fieldOfficer', id, name));
+                    }
+                });
+                document.getElementById('fieldOfficerSearchInput').addEventListener('input', () => {
+                    selectedFieldOfficers.clear();
+                    renderFieldOfficersTable();
+                });
+                document.getElementById('selectAllFieldOfficers').addEventListener('change', e => handleSelectAll(e, 'fieldOfficer'));
+                document.getElementById('bulkDeleteFieldOfficersBtn').addEventListener('click', () => {
+                    if (selectedFieldOfficers.size === 0) return;
+                    openDeleteModal(`${selectedFieldOfficers.size} field officers`, async () => {
+                        for (const id of selectedFieldOfficers) {
+                            await supabase.from('profiles').update({ status: 'inactive' }).eq('id', id);
+                        }
+                        selectedFieldOfficers.clear();
+                        renderFieldOfficersTable();
+                        showAlert('fieldOfficerAlert', 'success', 'Selected field officers deactivated.');
+                    });
+                });
+
+                // Data Collector
+                document.getElementById('addDataCollectorBtn').addEventListener('click', () => {
+                    document.getElementById('dataCollectorForm').reset();
+                    document.getElementById('dataCollectorId').value = '';
+                    document.getElementById('dataCollectorModalTitle').textContent = 'Add Data Collector';
+                    document.getElementById('dataCollectorModal').style.display = 'flex';
+                });
+                document.getElementById('dataCollectorForm').addEventListener('submit', saveDataCollector);
+                document.getElementById('dataCollectorsTableBody').addEventListener('click', e => {
+                    const btn = e.target.closest('button');
+                    if (!btn) return;
+                    const row = btn.closest('tr');
+                    const id = row.dataset.id;
+                    if (btn.classList.contains('edit-datacollector-btn')) {
+                        supabase.from('data_collectors').select('*').eq('id', id).single().then(({ data, error }) => {
+                            if (error) return;
+                            document.getElementById('dataCollectorId').value = data.id;
+                            document.getElementById('dataCollectorName').value = data.name;
+                                                       document.getElementById('dataCollectorPhone').value = data.phone;
+                            document.getElementById('dataCollectorEmail').value = data.email || '';
+                            document.getElementById('dataCollectorDistrict').value = data.district;
+                            document.getElementById('dataCollectorModalTitle').textContent = 'Edit Data Collector';
+                            document.getElementById('dataCollectorModal').style.display = 'flex';
+                        });
+                    } else if (btn.classList.contains('delete-datacollector-btn')) {
+                        const name = row.querySelector('td:nth-child(2) strong').textContent;
+                        openDeleteModal(`data collector ${name}`, () => deleteDataCollector(id, name));
+                    }
+                });
+                document.getElementById('dataCollectorSearchInput').addEventListener('input', () => {
+                    selectedDataCollectors.clear();
+                    renderDataCollectorsTable();
+                });
+                document.getElementById('selectAllDataCollectors').addEventListener('change', e => handleSelectAll(e, 'dataCollector'));
+                document.getElementById('bulkDeleteDataCollectorsBtn').addEventListener('click', () => {
+                    if (selectedDataCollectors.size === 0) return;
+                    openDeleteModal(`${selectedDataCollectors.size} data collectors`, async () => {
+                        for (const id of selectedDataCollectors) {
+                            await supabase.from('data_collectors').delete().eq('id', id);
+                        }
+                        selectedDataCollectors.clear();
+                        renderDataCollectorsTable();
+                        showAlert('dataCollectorAlert', 'success', 'Selected data collectors deleted.');
+                    });
+                });
+
+                // Bulk upload data collectors
+                setupBulkUpload();
+
+                // Admin accounts
+                document.getElementById('addAdminBtn').addEventListener('click', () => {
+                    document.getElementById('adminForm').reset();
+                    document.getElementById('adminModal').style.display = 'flex';
+                });
+                document.getElementById('adminForm').addEventListener('submit', saveAdmin);
+                document.getElementById('adminsTableBody').addEventListener('click', e => {
+                    const btn = e.target.closest('.delete-admin-btn');
+                    if (!btn || btn.disabled) return;
+                    const row = btn.closest('tr');
+                    const id = row.dataset.id;
+                    const username = row.querySelector('td:first-child').textContent;
+                    openDeleteModal(`admin ${username}`, async () => {
+                        // Actually delete from auth? Not possible client-side. Soft delete by setting status inactive.
+                        const { error } = await supabase.from('profiles').update({ status: 'inactive' }).eq('id', id);
+                        if (error) {
+                            showAlert('adminAccountsAlert', 'error', error.message);
+                        } else {
+                            renderAdminsTable();
+                            showAlert('adminAccountsAlert', 'success', 'Admin deactivated.');
+                        }
+                    });
+                });
+
+                // Password change
+                document.getElementById('adminPasswordForm').addEventListener('submit', handlePasswordChange);
+
+                // Toggle password visibility
+                document.querySelectorAll('.toggle-password').forEach(btn => {
+                    btn.addEventListener('click', function() {
+                        const input = this.closest('.password-toggle').querySelector('input');
+                        const icon = this.querySelector('i');
+                        if (input.type === 'password') {
+                            input.type = 'text';
+                            icon.classList.replace('fa-eye', 'fa-eye-slash');
+                        } else {
+                            input.type = 'password';
+                            icon.classList.replace('fa-eye-slash', 'fa-eye');
+                        }
+                    });
+                });
+
+                // District
+                document.getElementById('addDistrictForm').addEventListener('submit', addDistrict);
+                document.getElementById('districtsTableBody').addEventListener('click', e => {
+                    const btn = e.target.closest('.delete-district-btn');
+                    if (!btn || btn.disabled) return;
+                    const district = btn.closest('tr').dataset.name;
+                    openDeleteModal(`district ${district}`, () => deleteDistrict(district));
+                });
+
+                // Danger zone
+                document.getElementById('resetDataBtn').addEventListener('click', async () => {
+                    if (confirm('DANGER: This will delete ALL inventory, logs, and user profiles (except your own). Are you absolutely sure?')) {
+                        // This would require admin privileges – not feasible client-side.
+                        alert('This operation requires a server-side function. Not implemented.');
+                    }
+                });
+            }
+
+            // ---------- Bulk upload for data collectors ----------
+            function setupBulkUpload() {
+                const modal = document.getElementById('bulkUploadCollectorModal');
+                const fileInput = document.getElementById('collector-file-upload');
+                const confirmBtn = document.getElementById('confirm-collector-upload');
+                const previewDiv = document.getElementById('upload-preview');
+                let parsedData = [];
+
+                document.getElementById('bulkUploadCollectorBtn').addEventListener('click', () => {
+                    modal.style.display = 'flex';
+                    fileInput.value = '';
+                    previewDiv.style.display = 'none';
+                    confirmBtn.disabled = true;
+                });
+
+                fileInput.addEventListener('change', (e) => {
+                    const file = e.target.files[0];
+                    if (!file) return;
+
+                    previewDiv.style.display = 'block';
+                    previewDiv.innerHTML = '<p>Processing...</p>';
+                    confirmBtn.disabled = true;
+
+                    const reader = new FileReader();
+                    reader.onload = (event) => {
+                        try {
+                            const data = new Uint8Array(event.target.result);
+                            const workbook = XLSX.read(data, { type: 'array' });
+                            const worksheet = workbook.Sheets[workbook.SheetNames[0]];
+                            parsedData = XLSX.utils.sheet_to_json(worksheet);
+                            generatePreview(parsedData);
+                        } catch (err) {
+                            previewDiv.innerHTML = `<p style="color:red;">Error parsing file: ${err.message}</p>`;
+                        }
+                    };
+                    reader.readAsArrayBuffer(file);
+                });
+
+                function generatePreview(data) {
+                    if (!data || data.length === 0) {
+                        previewDiv.innerHTML = '<p style="color:orange;">No data found.</p>';
+                        return;
+                    }
+                    const headers = Object.keys(data[0]);
+                    const previewHTML = `
+                        <h4>Preview (${data.length} rows):</h4>
+                        <table>
+                            <thead><tr>${headers.map(h => `<th>${h}</th>`).join('')}</tr></thead>
+                            <tbody>${data.slice(0,5).map(row => `<tr>${headers.map(h => `<td>${row[h] || ''}</td>`).join('')}</tr>`).join('')}</tbody>
+                        </table>
+                        ${data.length > 5 ? `<p>... and ${data.length-5} more.</p>` : ''}`;
+                    previewDiv.innerHTML = previewHTML;
+                    confirmBtn.disabled = false;
+                }
+
+                confirmBtn.addEventListener('click', async () => {
+                    if (parsedData.length === 0) return;
+
+                    const collectors = [];
+                    for (const row of parsedData) {
+                        const getVal = (keys) => {
+                            for (const k of keys) if (row[k]) return String(row[k]);
+                            return null;
+                        };
+                        const empId = getVal(['EM_No', 'em_no', 'empId', 'EM No']);
+                        const name = getVal(['Name', 'name']);
+                        const contact = getVal(['Contact', 'contact', 'Phone']);
+                        const district = getVal(['District', 'district']);
+                        const email = getVal(['Email', 'email']);
+
+                        if (!empId || !name || !contact || !district) continue;
+                        collectors.push({
+                           
+                            name: name,
+                            phone: contact,
+                            district: district,
+                            email: email || ''
+                        });
+                    }
+
+                    if (collectors.length === 0) {
+                        showAlert('dataCollectorAlert', 'error', 'No valid rows found.');
+                        return;
+                    }
+
+                    const { error } = await supabase.from('data_collectors').insert(collectors);
+                    if (error) {
+                        showAlert('dataCollectorAlert', 'error', error.message);
+                    } else {
+                        showAlert('dataCollectorAlert', 'success', `Uploaded ${collectors.length} collectors.`);
+                        modal.style.display = 'none';
+                        renderDataCollectorsTable();
+                    }
+                });
+            }
+
+            // ---------- Initialization ----------
+            (async function init() {
+                await populateDistrictDropdowns();
+                await renderSupervisorsTable();
+                await renderFieldOfficersTable();
+                await renderDataCollectorsTable();
+                await renderAdminsTable();
+                await renderDistrictsTable();
+                setupEventListeners();
+            })();
+        })();
+    </script>
+</body>
+</html>

@@ -1,0 +1,1223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="supabase-client.js"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RTV Inventory Hub | Dashboard</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        /* ---------- VARIABLES & RESET (unchanged from original for consistency) ---------- */
+        :root {
+            --primary: #2563eb;
+            --primary-dark: #1d4ed8;
+            --secondary: #64748b;
+            --success: #10b981;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+            --info: #3b82f6;
+            --light: #f8fafc;
+            --dark: #1e293b;
+            --card-bg: #ffffff;
+            --border: #e2e8f0;
+            --sidebar-width: 260px;
+            --border-radius: 12px;
+            --shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            --transition: all 0.3s ease;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body { background-color: #f1f5f9; color: #334155; line-height: 1.6; }
+        .app-container { display: flex; min-height: 100vh; }
+
+        /* Sidebar */
+        .sidebar {
+            width: var(--sidebar-width);
+            background: var(--dark);
+            color: white;
+            height: 100vh;
+            position: fixed;
+            overflow-y: auto;
+            z-index: 1000;
+        }
+        .sidebar-header {
+            padding: 1.5rem 1rem;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+        .logo { height: 40px; width: 40px; object-fit: contain; }
+        .sidebar-header h2 { font-size: 1.25rem; font-weight: 600; }
+        .sidebar-menu { padding: 1rem 0; }
+        .menu-item {
+            display: flex;
+            align-items: center;
+            padding: 0.75rem 1.5rem;
+            color: #cbd5e1;
+            text-decoration: none;
+            transition: var(--transition);
+            gap: 0.75rem;
+        }
+        .menu-item:hover, .menu-item.active { background: rgba(255, 255, 255, 0.1); color: white; }
+        .menu-item i { width: 20px; text-align: center; }
+
+        /* Main Content */
+        .main-content {
+            flex: 1;
+            margin-left: var(--sidebar-width);
+            padding: 1.5rem;
+        }
+
+        /* Header */
+        .header {
+            background: white;
+            padding: 1rem 1.5rem;
+            border-radius: var(--border-radius);
+            box-shadow: var(--shadow);
+            margin-bottom: 1.5rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .header-title h1 { font-size: 1.75rem; font-weight: 700; color: var(--dark); }
+        .header-title p { color: var(--secondary); font-size: 0.9rem; }
+        .header-right { display: flex; align-items: center; gap: 1.5rem; }
+
+        /* Notification Bell */
+        .notification-container { position: relative; }
+        .notification-btn {
+            background: none; border: none; font-size: 1.5rem; color: var(--secondary);
+            cursor: pointer; position: relative;
+        }
+        .notification-btn .badge {
+            position: absolute; top: -5px; right: -8px; background-color: var(--danger);
+            color: white; border-radius: 50%; width: 20px; height: 20px;
+            font-size: 0.7rem; display: flex; align-items: center; justify-content: center;
+            border: 2px solid white;
+        }
+        .notification-dropdown {
+            display: none;
+            position: absolute;
+            top: calc(100% + 10px);
+            right: 0;
+            width: 360px;
+            background: var(--card-bg);
+            border-radius: var(--border-radius);
+            box-shadow: 0 10px 15px -3px rgba(0,0,0,0.1);
+            border: 1px solid var(--border);
+            z-index: 1100;
+        }
+        .notification-dropdown-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0.75rem 1rem;
+            border-bottom: 1px solid var(--border);
+        }
+        .notification-dropdown-header h3 { font-size: 1rem; font-weight: 600; }
+        #clearNotificationsBtn {
+            background: none; border: none; color: var(--primary);
+            font-size: 0.8rem; cursor: pointer; font-weight: 500;
+        }
+        .notification-dropdown-body {
+            max-height: 350px;
+            overflow-y: auto;
+            padding: 0.5rem;
+        }
+        .notification-item {
+            display: flex;
+            gap: 0.75rem;
+            padding: 0.75rem;
+            border-radius: 8px;
+            transition: background-color 0.2s;
+            cursor: pointer;
+        }
+        .notification-item:hover { background-color: var(--light); }
+        .notification-item.unread { background-color: #eef2ff; }
+        .notification-icon { font-size: 1.2rem; color: var(--secondary); padding-top: 0.2rem; }
+        .notification-content p { font-size: 0.9rem; line-height: 1.4; margin: 0; }
+        .notification-content small { font-size: 0.75rem; color: var(--secondary); }
+
+        .user-profile { display: flex; align-items: center; gap: 0.75rem; }
+        .avatar {
+            width: 40px; height: 40px; border-radius: 50%; background: var(--primary);
+            color: white; display: flex; align-items: center; justify-content: center; font-weight: 600;
+        }
+
+        /* Dashboard Grid */
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 1.5rem;
+        }
+
+        /* Card Styles */
+        .card {
+            background: var(--card-bg);
+            border-radius: var(--border-radius);
+            box-shadow: var(--shadow);
+            overflow: hidden;
+            transition: var(--transition);
+            position: relative;
+        }
+        .card:hover { transform: translateY(-5px); box-shadow: 0 10px 15px -3px rgba(0,0,0,0.1); }
+        .card-header {
+            padding: 1.25rem 1.5rem;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 1rem;
+        }
+        .card-header h2 { font-size: 1.1rem; font-weight: 600; color: var(--dark); }
+        .card-body { padding: 1.5rem; }
+
+        /* Stat Cards */
+        .stat-card .card-body { display: flex; flex-direction: column; }
+        .stat-value { font-size: 2.5rem; font-weight: 700; color: var(--dark); }
+        .stat-label { color: var(--secondary); font-size: 1rem; font-weight: 500;}
+
+        /* Inventory Type Cards */
+        .type-card { text-align: center; }
+        .type-card .stat-icon { font-size: 1.5rem; color: var(--primary); margin-bottom: 0.5rem; }
+        .type-card .stat-label { font-size: 1rem; font-weight: 600; color: var(--dark); }
+        .type-card .stat-value { font-size: 1.75rem; }
+        .type-card .stat-breakdown {
+            display: flex; justify-content: center; gap: 1rem; margin-top: 0.5rem; font-size: 0.85rem;
+        }
+        .type-card .stat-breakdown .available { color: var(--success); }
+        .type-card .stat-breakdown .in-use { color: var(--info); }
+
+        /* Buttons */
+        .btn {
+            display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
+            padding: 0.6rem 1.2rem; border-radius: 8px; font-weight: 500; cursor: pointer;
+            transition: var(--transition); border: none; font-size: 0.9rem;
+        }
+        .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--secondary); }
+        .btn-outline:hover { background: var(--light); color: var(--dark); }
+        .btn-success { background: var(--success); color: white; }
+        .btn-sm { padding: 0.4rem 0.8rem; font-size: 0.8rem; }
+        .form-control {
+            padding: 0.5rem 0.75rem;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            font-size: 0.9rem;
+        }
+
+        /* District Grid */
+        .district-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 1.5rem;
+        }
+        .district-card { border: 1px solid var(--border); position: relative; }
+        .district-header {
+            padding: 1rem 1.25rem;
+            background: var(--light);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .district-header h3 { font-size: 1.1rem; font-weight: 600; color: var(--dark); text-transform: capitalize;}
+        .district-total { font-weight: 700; font-size: 1.5rem; color: var(--primary); }
+        .district-body { padding: 1.25rem; }
+        .district-supervisor { font-size: 0.85rem; color: var(--secondary); margin-bottom: 1rem; }
+        .district-breakdown {
+            display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; font-size: 0.8rem;
+            color: var(--secondary);
+        }
+        .district-breakdown span { background: #eef2ff; padding: 0.2rem 0.5rem; border-radius: 6px; }
+        .district-breakdown span strong { color: var(--dark); }
+
+        /* Activity List */
+        .activity-list { list-style: none; padding: 0; }
+        .activity-item {
+            display: flex;
+            gap: 1rem;
+            padding: 0.75rem 0;
+            border-bottom: 1px solid var(--border);
+        }
+        .activity-item:last-child { border-bottom: none; }
+        .activity-icon {
+            width: 40px; height: 40px; border-radius: 50%; display: flex;
+            align-items: center; justify-content: center; color: white;
+            flex-shrink: 0;
+        }
+        .activity-icon.assign { background-color: var(--info); }
+        .activity-icon.update { background-color: var(--success); }
+        .activity-icon.create { background-color: var(--primary); }
+        .activity-icon.delete { background-color: var(--danger); }
+        .activity-icon.transfer { background-color: var(--warning); }
+        .activity-details p { margin: 0; color: var(--dark); font-size: 0.9rem; }
+        .activity-details small { color: var(--secondary); font-size: 0.8rem; }
+
+        /* Approval List */
+        .approval-list { list-style: none; padding: 0; }
+        .approval-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0.75rem;
+            border-bottom: 1px solid var(--border);
+        }
+        .approval-item:last-child { border-bottom: none; }
+        .approval-item-info span { display: block; }
+        .approval-item-info .item-id { font-weight: 600; color: var(--dark); }
+        .approval-item-info .item-origin { font-size: 0.85rem; color: var(--secondary); }
+
+        /* Modal */
+        .modal {
+            display: none; position: fixed; z-index: 2000; left: 0; top: 0;
+            width: 100%; height: 100%; overflow: auto; background-color: rgba(0,0,0,0.5);
+            justify-content: center; align-items: center;
+        }
+        .modal-content {
+            background-color: var(--card-bg); margin: auto; padding: 0;
+            border-radius: var(--border-radius); box-shadow: var(--shadow);
+            width: 90%; max-width: 800px; max-height: 80vh; display: flex; flex-direction: column;
+        }
+        .modal-header { padding: 1.25rem 1.5rem; border-bottom: 1px solid var(--border); }
+        .modal-header h3 { color: var(--dark); }
+        .modal-close { color: #aaa; float: right; font-size: 28px; font-weight: bold; cursor: pointer; }
+        .modal-body { padding: 1.5rem; overflow-y: auto; }
+        .modal-list { display: flex; flex-direction: column; gap: 0.75rem; }
+        .modal-list-item {
+            display: flex; flex-direction: column;
+            padding: 1rem; border-radius: 8px; background: var(--light);
+        }
+        .modal-list-header { display: flex; justify-content: space-between; align-items: center; }
+        .modal-list-header strong { color: var(--dark); text-transform: capitalize; font-size: 1.1rem; }
+        .modal-list-header .item-count { font-size: 1.2rem; font-weight: 600; color: var(--primary); }
+        .modal-list-details { font-size: 0.85rem; color: var(--secondary); margin-top: 0.25rem; }
+        .modal-list-breakdown { margin-top: 0.75rem; }
+
+        /* Refresh Button */
+        .refresh-btn {
+            background: none;
+            border: none;
+            color: var(--primary);
+            cursor: pointer;
+            font-size: 1.2rem;
+            margin-left: 10px;
+        }
+
+        /* Download Button */
+        .card-download-btn {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: none;
+            border: none;
+            color: var(--secondary);
+            cursor: pointer;
+            font-size: 1rem;
+            padding: 0.5rem;
+            border-radius: 50%;
+            width: 32px;
+            height: 32px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .card-download-btn:hover {
+            background-color: var(--light);
+            color: var(--primary);
+        }
+        .card-header .card-download-btn { position: static; }
+        .data-table { width: 100%; border-collapse: collapse; }
+        .data-table th, .data-table td { padding: 1rem; text-align: left; border-bottom: 1px solid var(--border); }
+
+        /* Notification Toast */
+        .notification {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background-color: #333;
+            color: white;
+            padding: 15px 25px;
+            border-radius: var(--border-radius);
+            z-index: 3000;
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.3s ease, visibility 0.3s ease;
+            font-size: 0.9rem;
+        }
+        .notification.show { opacity: 1; visibility: visible; }
+    </style>
+</head>
+<body>
+    <script>
+        // ---------- SECURITY: ADMIN ONLY ----------
+        (function() {
+            const loggedInUser = JSON.parse(sessionStorage.getItem('loggedInUser'));
+            if (!loggedInUser) {
+                window.location.href = 'login.html';
+                return;
+            }
+            if (loggedInUser.role !== 'admin') {
+                window.location.href = 'supervisor.html';
+                return;
+            }
+        })();
+    </script>
+
+    <div class="app-container">
+        <!-- SIDEBAR -->
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <img src="logo.png" alt="RTV Logo" class="logo">
+                <h2>RTV Inventory Hub</h2>
+            </div>
+            <nav class="sidebar-menu">
+                <a href="index.html" class="menu-item active"><i class="fas fa-home"></i><span>Dashboard</span></a>
+                <a href="inventory.html" class="menu-item"><i class="fas fa-list"></i><span>Inventory</span></a>
+                <a href="supervisor.html" class="menu-item"><i class="fas fa-user-shield"></i><span>Supervisor</span></a>
+                <a href="field_office.html" class="menu-item"><i class="fas fa-warehouse"></i><span>Field Office</span></a>
+                <a href="transfers.html" class="menu-item"><i class="fas fa-exchange-alt"></i><span>Transfers</span></a>
+                <a href="reports.html" class="menu-item"><i class="fas fa-chart-bar"></i><span>Reports</span></a>
+                <a href="settings.html" class="menu-item"><i class="fas fa-cog"></i><span>Settings</span></a>
+            </nav>
+        </aside>
+
+        <!-- MAIN CONTENT -->
+        <main class="main-content">
+            <!-- HEADER -->
+            <header class="header">
+                <div class="header-title">
+                    <h1>Inventory Dashboard <button class="refresh-btn" id="refreshBtn" title="Refresh Data"><i class="fas fa-sync-alt"></i></button></h1>
+                    <p>Field equipment tracking & management overview</p>
+                </div>
+                <div class="header-right">
+                    <div class="notification-container">
+                        <button class="notification-btn" id="notificationBtn">
+                            <i class="fas fa-bell"></i>
+                            <span class="badge" id="notificationCount">0</span>
+                        </button>
+                        <div class="notification-dropdown" id="notificationDropdown">
+                            <div class="notification-dropdown-header">
+                                <h3>Notifications</h3>
+                                <button id="clearNotificationsBtn">Clear all</button>
+                            </div>
+                            <div class="notification-dropdown-body" id="notificationList">
+                                <p style="text-align:center; padding: 1rem; color: var(--secondary);">No new notifications.</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="user-profile">
+                        <div class="avatar" id="user-avatar">A</div>
+                        <div>
+                            <div id="user-name">Admin</div>
+                            <small id="user-role">Administrator</small>
+                        </div>
+                    </div>
+                    <button class="btn btn-outline" id="logout-btn" style="margin-left: 1rem;"><i class="fas fa-sign-out-alt"></i> Logout</button>
+                </div>
+            </header>
+
+            <!-- STATS CARDS -->
+            <div class="dashboard-grid">
+                <div class="card stat-card"><div class="card-body">
+                    <div class="stat-value" id="totalInventoryValue">0</div>
+                    <div class="stat-label">Total Items</div>
+                </div></div>
+                <div class="card stat-card"><div class="card-body">
+                    <div class="stat-value" id="itemsInUseValue">0</div>
+                    <div class="stat-label">Items in Field Use</div>
+                </div></div>
+                <div class="card stat-card"><div class="card-body">
+                    <div class="stat-value" id="availableForAssignmentValue">0</div>
+                    <div class="stat-label">Available for Assignment</div>
+                </div></div>
+                <div class="card stat-card"><div class="card-body">
+                    <div class="stat-value" id="pendingApprovalValue">0</div>
+                    <div class="stat-label">Pending Approval</div>
+                </div></div>
+            </div>
+
+            <!-- TYPE CARDS -->
+            <div class="dashboard-grid">
+                <div class="card type-card"><div class="card-body">
+                    <button class="card-download-btn" title="Download Tablets List" data-download-type="type" data-type="tablet"><i class="fas fa-download"></i></button>
+                    <div class="stat-icon"><i class="fas fa-tablet-alt"></i></div>
+                    <div class="stat-label">Tablets</div>
+                    <div class="stat-value" id="tabletsTotal">0</div>
+                    <div class="stat-breakdown">
+                        <span class="available">Available: <strong id="tabletsAvailable">0</strong></span>
+                        <span class="in-use">In Use: <strong id="tabletsInUse">0</strong></span>
+                    </div>
+                </div></div>
+                <div class="card type-card"><div class="card-body">
+                    <button class="card-download-btn" title="Download Phones List" data-download-type="type" data-type="phone"><i class="fas fa-download"></i></button>
+                    <div class="stat-icon"><i class="fas fa-mobile-alt"></i></div>
+                    <div class="stat-label">Phones</div>
+                    <div class="stat-value" id="phonesTotal">0</div>
+                    <div class="stat-breakdown">
+                        <span class="available">Available: <strong id="phonesAvailable">0</strong></span>
+                        <span class="in-use">In Use: <strong id="phonesInUse">0</strong></span>
+                    </div>
+                </div></div>
+                <div class="card type-card"><div class="card-body">
+                    <button class="card-download-btn" title="Download Chargers List" data-download-type="type" data-type="charger"><i class="fas fa-download"></i></button>
+                    <div class="stat-icon"><i class="fas fa-charging-station"></i></div>
+                    <div class="stat-label">Chargers</div>
+                    <div class="stat-value" id="chargersTotal">0</div>
+                    <div class="stat-breakdown">
+                        <span class="available">Available: <strong id="chargersAvailable">0</strong></span>
+                        <span class="in-use">In Use: <strong id="chargersInUse">0</strong></span>
+                    </div>
+                </div></div>
+                <div class="card type-card"><div class="card-body">
+                    <button class="card-download-btn" title="Download Bags List" data-download-type="type" data-type="bag"><i class="fas fa-download"></i></button>
+                    <div class="stat-icon"><i class="fas fa-briefcase"></i></div>
+                    <div class="stat-label">Bags</div>
+                    <div class="stat-value" id="bagsTotal">0</div>
+                    <div class="stat-breakdown">
+                        <span class="available">Available: <strong id="bagsAvailable">0</strong></span>
+                        <span class="in-use">In Use: <strong id="bagsInUse">0</strong></span>
+                    </div>
+                </div></div>
+                <div class="card type-card"><div class="card-body">
+                    <button class="card-download-btn" title="Download Power Banks List" data-download-type="type" data-type="power-bank"><i class="fas fa-download"></i></button>
+                    <div class="stat-icon"><i class="fas fa-car-battery"></i></div>
+                    <div class="stat-label">Power Banks</div>
+                    <div class="stat-value" id="powerbanksTotal">0</div>
+                    <div class="stat-breakdown">
+                        <span class="available">Available: <strong id="powerbanksAvailable">0</strong></span>
+                        <span class="in-use">In Use: <strong id="powerbanksInUse">0</strong></span>
+                    </div>
+                </div></div>
+            </div>
+
+            <!-- APPROVAL QUEUE CARD -->
+            <div class="card" id="approval-card" style="display: none; margin-bottom: 1.5rem;">
+                <div class="card-header">
+                    <h2>Items Awaiting Approval</h2>
+                    <div style="display: flex; align-items: center; gap: 1rem;">
+                        <input type="text" id="approvalSearchInput" class="form-control" placeholder="Search approvals..." style="width: 250px;">
+                        <button class="card-download-btn" title="Download Pending List" data-download-type="pending"><i class="fas fa-download"></i></button>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <div id="approval-list-container"></div>
+                </div>
+            </div>
+
+            <!-- DISTRICT INVENTORY -->
+            <div class="card">
+                <div class="card-header">
+                    <h2>Inventory by District</h2>
+                    <div>
+                        <button class="btn btn-outline" id="viewAllDistrictsBtn"><i class="fas fa-list"></i> View All</button>
+                        <button class="card-download-btn" title="Download District Summary" data-download-type="all_districts_summary"><i class="fas fa-download"></i></button>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <div class="district-grid" id="districtGrid">
+                        <p>Loading district data...</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- INCIDENT REPORTS -->
+            <div class="card" style="margin-top: 1.5rem;">
+                <div class="card-header">
+                    <h2>Incident Reports (<span id="incidentCount">0</span>)</h2>
+                    <button class="btn btn-outline card-download-btn" data-download-type="incidents" title="Download All Incident Reports">
+                        <i class="fas fa-download"></i>
+                    </button>
+                </div>
+                <div class="card-body">
+                    <p>Review and resolve items reported as lost, stolen, or damaged. Go to the <a href="inventory.html">Inventory Page</a> to resolve them.</p>
+                    <div class="table-responsive" style="max-height: 300px; overflow-y: auto;">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Item ID & Name</th>
+                                    <th>Details</th>
+                                    <th>Reported On</th>
+                                </tr>
+                            </thead>
+                            <tbody id="incidentListBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- RECENT ACTIVITY (with Item ID shown) -->
+            <div class="card" style="margin-top: 1.5rem;">
+                <div class="card-header">
+                    <h2>Recent Activity</h2>
+                    <button class="card-download-btn" title="Download Recent Activity" data-download-type="activity"><i class="fas fa-download"></i></button>
+                </div>
+                <div class="card-body">
+                    <ul class="activity-list" id="recentActivityList">
+                        <li>Loading recent activity...</li>
+                    </ul>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- MODAL: ALL DISTRICTS -->
+    <div id="districtModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>All District Inventories</h3>
+                <span class="modal-close">&times;</span>
+            </div>
+            <div class="modal-body" id="districtModalBody"></div>
+        </div>
+    </div>
+
+    <!-- TOAST NOTIFICATION (for temporary messages) -->
+    <div id="notification-toast" class="notification"></div>
+
+    <script>
+        (function() {
+            // ---------- CHECK SUPABASE CLIENT ----------
+            if (!window.supabaseClient) {
+                console.error('Supabase client not initialized.');
+                alert('Critical error: Supabase client missing. Please refresh.');
+                return;
+            }
+
+            const supabase = window.supabaseClient;
+            const loggedInUser = JSON.parse(sessionStorage.getItem('loggedInUser'));
+
+            // ---------- DOM ELEMENTS ----------
+            const refreshBtn = document.getElementById('refreshBtn');
+            const logoutBtn = document.getElementById('logout-btn');
+            const notificationBtn = document.getElementById('notificationBtn');
+            const notificationDropdown = document.getElementById('notificationDropdown');
+            const clearNotificationsBtn = document.getElementById('clearNotificationsBtn');
+            const notificationList = document.getElementById('notificationList');
+            const approvalCard = document.getElementById('approval-card');
+            const approvalSearchInput = document.getElementById('approvalSearchInput');
+            const approvalListContainer = document.getElementById('approval-list-container');
+            const viewAllDistrictsBtn = document.getElementById('viewAllDistrictsBtn');
+            const districtModal = document.getElementById('districtModal');
+            const districtModalBody = document.getElementById('districtModalBody');
+            const modalClose = document.querySelector('#districtModal .modal-close');
+            const districtGrid = document.getElementById('districtGrid');
+            const incidentCountSpan = document.getElementById('incidentCount');
+            const incidentListBody = document.getElementById('incidentListBody');
+            const recentActivityList = document.getElementById('recentActivityList');
+            const userAvatar = document.getElementById('user-avatar');
+            const userNameSpan = document.getElementById('user-name');
+            const userRoleSpan = document.getElementById('user-role');
+
+            // ---------- GLOBAL STATE ----------
+            let inventory = [];
+            let profiles = [];
+            let districts = [];
+            let movementLogs = [];
+            let notifications = [];          // in-memory notifications with read status
+
+            // ---------- HELPER: SHOW TOAST ----------
+            function showNotification(message, isError = false) {
+                const toast = document.getElementById('notification-toast');
+                toast.textContent = message;
+                toast.style.backgroundColor = isError ? '#ef4444' : '#333';
+                toast.classList.add('show');
+                setTimeout(() => toast.classList.remove('show'), 3000);
+            }
+
+            // ---------- SET USER INFO ----------
+            function setupUserUI() {
+                if (loggedInUser) {
+                    userNameSpan.textContent = loggedInUser.username || 'Admin';
+                    userAvatar.textContent = (loggedInUser.username || 'A').charAt(0).toUpperCase();
+                    userRoleSpan.textContent = 'Administrator';
+                }
+            }
+
+            // ---------- FETCH ALL DATA (with performance optimizations: limit logs) ----------
+            async function fetchAllData() {
+                try {
+                    // Fetch all inventory
+                    const { data: invData, error: invError } = await supabase
+                        .from('inventory')
+                        .select('*');
+                    if (invError) throw invError;
+                    inventory = invData || [];
+
+                    // Fetch all profiles
+                    const { data: profData, error: profError } = await supabase
+                        .from('profiles')
+                        .select('*');
+                    if (profError) throw profError;
+                    profiles = profData || [];
+
+                    // Fetch district list
+                    const { data: distData, error: distError } = await supabase
+                        .from('districts')
+                        .select('name')
+                        .order('name');
+                    if (distError) throw distError;
+                    districts = (distData || []).map(d => d.name);
+
+                    // Fetch only the last 100 movement logs (improves speed)
+                    const { data: logData, error: logError } = await supabase
+                        .from('movement_logs')
+                        .select('*')
+                        .order('timestamp', { ascending: false })
+                        .limit(100);
+                    if (logError) throw logError;
+                    movementLogs = logData || [];
+                } catch (err) {
+                    console.error('Error fetching data:', err);
+                    showNotification('Failed to load dashboard data.', true);
+                }
+            }
+
+            // ---------- BUILD NOTIFICATIONS FROM LOGS ----------
+            function buildNotifications() {
+                const newNotifs = [];
+                const itemMap = new Map(inventory.map(item => [item.id, item]));
+
+                // Only generate notifications for the most recent 50 logs to keep UI responsive
+                movementLogs.slice(0, 50).forEach(log => {
+                    const item = itemMap.get(log.item_id);
+                    if (log.action === 'return_to_store' || log.action === 'acknowledge_return') {
+                        newNotifs.push({
+                            id: `notif-${log.timestamp}-${log.item_id}`,
+                            message: `<strong>${item?.name || log.item_id}</strong> requires approval.`,
+                            timestamp: log.timestamp,
+                            read: false,
+                            type: 'approval',
+                            itemId: log.item_id
+                        });
+                    } else if (log.action === 'incident_report') {
+                        newNotifs.push({
+                            id: `notif-${log.timestamp}-${log.item_id}`,
+                            message: `Incident reported for <strong>${item?.name || log.item_id}</strong>.`,
+                            timestamp: log.timestamp,
+                            read: false,
+                            type: 'incident',
+                            itemId: log.item_id
+                        });
+                    }
+                });
+
+                // Keep existing read status for matching IDs (preserve read if already in notifications)
+                const readMap = new Map(notifications.map(n => [n.id, n.read]));
+                newNotifs.forEach(n => {
+                    if (readMap.has(n.id)) n.read = readMap.get(n.id);
+                });
+
+                // Sort by timestamp descending
+                newNotifs.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+                notifications = newNotifs;
+            }
+
+            // ---------- UPDATE NOTIFICATION UI (badge + dropdown) ----------
+            function updateNotificationsUI() {
+                const unreadCount = notifications.filter(n => !n.read).length;
+                document.getElementById('notificationCount').textContent = unreadCount;
+                document.getElementById('notificationCount').style.display = unreadCount > 0 ? 'flex' : 'none';
+
+                notificationList.innerHTML = '';
+                if (notifications.length === 0) {
+                    notificationList.innerHTML = '<p style="text-align:center; padding: 1rem; color: var(--secondary);">No new notifications.</p>';
+                    return;
+                }
+
+                notifications.forEach(notif => {
+                    const itemEl = document.createElement('div');
+                    itemEl.className = 'notification-item';
+                    if (!notif.read) itemEl.classList.add('unread');
+                    itemEl.dataset.id = notif.id;
+                    itemEl.dataset.type = notif.type;
+                    itemEl.dataset.itemId = notif.itemId;
+
+                    const icon = notif.type === 'approval' ? 'fa-inbox' : 'fa-exclamation-triangle';
+                    itemEl.innerHTML = `
+                        <i class="fas ${icon} notification-icon"></i>
+                        <div class="notification-content">
+                            <p>${notif.message}</p>
+                            <small>${new Date(notif.timestamp).toLocaleString()}</small>
+                        </div>`;
+                    notificationList.appendChild(itemEl);
+                });
+            }
+
+            // ---------- MARK NOTIFICATION AS READ ----------
+            function markNotificationRead(notificationId) {
+                const notif = notifications.find(n => n.id === notificationId);
+                if (notif) notif.read = true;
+                updateNotificationsUI();
+            }
+
+            // ---------- STATS CALCULATIONS ----------
+            function calculateDashboardStats() {
+                const total = inventory.length;
+                const inUse = inventory.filter(item => item.district && item.district.toLowerCase() !== 'mbarara').length;
+                const available = inventory.filter(item => item.district && item.district.toLowerCase() === 'mbarara').length;
+                const pendingApproval = inventory.filter(item => item.status === 'pending-approval').length;
+                return { total, inUse, available, pendingApproval };
+            }
+
+            function calculateTypeStats() {
+                const stats = {
+                    tablet: { total: 0, available: 0, inUse: 0 },
+                    phone: { total: 0, available: 0, inUse: 0 },
+                    charger: { total: 0, available: 0, inUse: 0 },
+                    bag: { total: 0, available: 0, inUse: 0 },
+                    'power-bank': { total: 0, available: 0, inUse: 0 }
+                };
+                inventory.forEach(item => {
+                    const type = (item.category || item.type || '').toLowerCase();
+                    if (stats[type]) {
+                        stats[type].total++;
+                        if (item.district && item.district.toLowerCase() === 'mbarara') stats[type].available++;
+                        else stats[type].inUse++;
+                    }
+                });
+                return stats;
+            }
+
+            // ---------- RENDER STATS ----------
+            function renderStats() {
+                const stats = calculateDashboardStats();
+                document.getElementById('totalInventoryValue').textContent = stats.total;
+                document.getElementById('itemsInUseValue').textContent = stats.inUse;
+                document.getElementById('availableForAssignmentValue').textContent = stats.available;
+                document.getElementById('pendingApprovalValue').textContent = stats.pendingApproval;
+
+                const typeStats = calculateTypeStats();
+                document.getElementById('tabletsTotal').textContent = typeStats.tablet.total;
+                document.getElementById('tabletsAvailable').textContent = typeStats.tablet.available;
+                document.getElementById('tabletsInUse').textContent = typeStats.tablet.inUse;
+                document.getElementById('phonesTotal').textContent = typeStats.phone.total;
+                document.getElementById('phonesAvailable').textContent = typeStats.phone.available;
+                document.getElementById('phonesInUse').textContent = typeStats.phone.inUse;
+                document.getElementById('chargersTotal').textContent = typeStats.charger.total;
+                document.getElementById('chargersAvailable').textContent = typeStats.charger.available;
+                document.getElementById('chargersInUse').textContent = typeStats.charger.inUse;
+                document.getElementById('bagsTotal').textContent = typeStats.bag.total;
+                document.getElementById('bagsAvailable').textContent = typeStats.bag.available;
+                document.getElementById('bagsInUse').textContent = typeStats.bag.inUse;
+                document.getElementById('powerbanksTotal').textContent = typeStats['power-bank'].total;
+                document.getElementById('powerbanksAvailable').textContent = typeStats['power-bank'].available;
+                document.getElementById('powerbanksInUse').textContent = typeStats['power-bank'].inUse;
+            }
+
+            // ---------- APPROVAL QUEUE ----------
+            function renderApprovalQueue(searchTerm = '') {
+                const returnLogs = new Map();
+                movementLogs.forEach(log => {
+                    if ((log.action === 'return_to_store' || log.action === 'acknowledge_return') && !returnLogs.has(log.item_id)) {
+                        const match = log.details.match(/from (.*?) field office|from Supervisor (.*?)(?: at|$)/i);
+                        if (match) returnLogs.set(log.item_id, match[1] || match[2] || 'Unknown');
+                    }
+                });
+
+                let pendingItems = inventory.filter(item => item.status === 'pending-approval');
+                if (searchTerm) {
+                    pendingItems = pendingItems.filter(item => 
+                        item.id.toLowerCase().includes(searchTerm) || 
+                        (item.name || '').toLowerCase().includes(searchTerm)
+                    );
+                }
+
+                if (pendingItems.length > 0) {
+                    approvalCard.style.display = 'block';
+                    const itemsHTML = pendingItems.map(item => {
+                        const origin = returnLogs.get(item.id) || 'Unknown';
+                        return `
+                            <div class="approval-item">
+                                <div class="approval-item-info">
+                                    <span class="item-id">${item.name || item.id} (${item.id})</span>
+                                    <span class="item-origin">Returned from: <strong>${origin}</strong></span>
+                                </div>
+                                <button class="btn btn-success btn-sm approve-btn" data-item-id="${item.id}">
+                                    <i class="fas fa-check"></i> Approve
+                                </button>
+                            </div>`;
+                    }).join('');
+                    approvalListContainer.innerHTML = `<div class="approval-list">${itemsHTML}</div>`;
+                } else {
+                    approvalCard.style.display = 'none';
+                    approvalListContainer.innerHTML = '';
+                }
+            }
+
+            // ---------- INCIDENT REPORTS ----------
+            function renderIncidentReports() {
+                const unresolved = inventory.filter(item => item.status === 'reported-missing');
+                const incidentLogsMap = new Map();
+                movementLogs.forEach(log => {
+                    if (log.action === 'incident_report' && !incidentLogsMap.has(log.item_id)) {
+                        incidentLogsMap.set(log.item_id, log);
+                    }
+                });
+
+                incidentCountSpan.textContent = unresolved.length;
+                incidentListBody.innerHTML = '';
+
+                if (unresolved.length === 0) {
+                    incidentListBody.innerHTML = '<tr><td colspan="3" style="text-align:center; color: var(--secondary);">No unresolved incidents.</td></tr>';
+                    return;
+                }
+
+                unresolved.forEach(item => {
+                    const log = incidentLogsMap.get(item.id);
+                    const row = document.createElement('tr');
+                    row.innerHTML = `
+                        <td><strong>${item.id}</strong><br>${item.name || 'N/A'}</td>
+                        <td>${log ? log.details : 'Details not found.'}</td>
+                        <td>${log ? new Date(log.timestamp).toLocaleDateString() : 'N/A'}</td>
+                    `;
+                    incidentListBody.appendChild(row);
+                });
+            }
+
+            // ---------- DISTRICT INVENTORY SUMMARY ----------
+            function calculateAllDistrictInventories() {
+                const supervisorMap = new Map();
+                profiles.filter(p => p.role === 'supervisor' && p.status === 'active').forEach(s => {
+                    if (s.district) supervisorMap.set(s.district.toLowerCase(), s.username);
+                });
+
+                const allDistrictsSet = new Set();
+                districts.forEach(d => allDistrictsSet.add(d.toLowerCase()));
+                inventory.forEach(item => {
+                    if (item.district) allDistrictsSet.add(item.district.toLowerCase());
+                });
+
+                const districtData = [];
+                allDistrictsSet.forEach(distKey => {
+                    const originalName = districts.find(d => d.toLowerCase() === distKey) || distKey;
+                    const items = inventory.filter(item => item.district && item.district.toLowerCase() === distKey);
+                    const total = items.length;
+                    const breakdown = {};
+                    items.forEach(item => {
+                        const type = item.category || item.type || 'other';
+                        breakdown[type] = (breakdown[type] || 0) + 1;
+                    });
+                    districtData.push({
+                        name: originalName,
+                        supervisor: supervisorMap.get(distKey) || 'N/A',
+                        total,
+                        breakdown
+                    });
+                });
+                return districtData.sort((a, b) => b.total - a.total || a.name.localeCompare(b.name));
+            }
+
+            function renderDistrictCards() {
+                const allDistricts = calculateAllDistrictInventories();
+                const topDistricts = allDistricts.filter(d => d.total > 0).slice(0, 6);
+                const modalList = districtModalBody.querySelector('.modal-list') || document.createElement('div');
+                modalList.className = 'modal-list';
+
+                districtGrid.innerHTML = '';
+                if (topDistricts.length === 0) {
+                    districtGrid.innerHTML = '<p>No district data available.</p>';
+                } else {
+                    topDistricts.forEach(dist => {
+                        const card = document.createElement('div');
+                        card.className = 'district-card';
+                        const breakdownHTML = Object.entries(dist.breakdown).map(([type, count]) => `<span>${type}: <strong>${count}</strong></span>`).join('');
+                        card.innerHTML = `
+                            <button class="card-download-btn" title="Download ${dist.name} Inventory" data-download-type="district" data-district-name="${dist.name}"><i class="fas fa-download"></i></button>
+                            <div class="district-header"><h3>${dist.name}</h3><span class="district-total">${dist.total}</span></div>
+                            <div class="district-body">
+                                <p class="district-supervisor"><i class="fas fa-user-shield"></i> Supervisor: <strong>${dist.supervisor}</strong></p>
+                                <div class="district-breakdown">${breakdownHTML || 'No items'}</div>
+                            </div>`;
+                        districtGrid.appendChild(card);
+                    });
+                }
+
+                modalList.innerHTML = '';
+                allDistricts.forEach(dist => {
+                    const breakdownHTML = Object.entries(dist.breakdown).map(([type, count]) => `<span>${type}: <strong>${count}</strong></span>`).join('');
+                    const item = document.createElement('div');
+                    item.className = 'modal-list-item';
+                    item.innerHTML = `
+                        <div class="modal-list-header"><strong>${dist.name}</strong><span class="item-count">${dist.total} items</span></div>
+                        <div class="modal-list-details">Supervisor: ${dist.supervisor}</div>
+                        <div class="district-breakdown modal-list-breakdown">${breakdownHTML || 'No items'}</div>
+                    `;
+                    modalList.appendChild(item);
+                });
+                districtModalBody.innerHTML = '';
+                districtModalBody.appendChild(modalList);
+            }
+
+            // ---------- RECENT ACTIVITY (with Item ID prominently shown) ----------
+            function renderRecentActivity() {
+                recentActivityList.innerHTML = '';
+                if (movementLogs.length === 0) {
+                    recentActivityList.innerHTML = '<li>No recent activity found.</li>';
+                    return;
+                }
+
+                movementLogs.slice(0, 15).forEach(log => {
+                    const item = inventory.find(i => i.id === log.item_id) || { name: `Item ${log.item_id}` };
+                    const li = document.createElement('li');
+                    li.className = 'activity-item';
+
+                    let iconClass = 'update', icon = 'fa-check-circle', detailsText = '';
+                    // Always include item ID in the details
+                    const itemDisplay = `<strong>${item.name}</strong> (${log.item_id})`;
+
+                    switch (log.action) {
+                        case 'creation':
+                            iconClass = 'create'; icon = 'fa-plus';
+                            detailsText = `${itemDisplay} was created.`;
+                            break;
+                        case 'assignment_transfer':
+                        case 'transfer':
+                            iconClass = 'assign'; icon = 'fa-user-check';
+                            detailsText = `${itemDisplay} was assigned/transferred. Details: ${log.details}`;
+                            break;
+                        case 'deletion':
+                        case 'bulk_deletion':
+                            iconClass = 'delete'; icon = 'fa-trash-alt';
+                            detailsText = log.details; // details usually contain item info
+                            break;
+                        case 'transfer_initiated':
+                        case 'return_to_store':
+                        case 'approval_complete':
+                            iconClass = 'transfer'; icon = 'fa-exchange-alt';
+                            detailsText = `${itemDisplay} transfer process updated. Details: ${log.details}`;
+                            break;
+                        default:
+                            iconClass = 'update'; icon = 'fa-check-circle';
+                            detailsText = `${itemDisplay} was updated. Details: ${log.details}`;
+                    }
+                    li.innerHTML = `
+                        <div class="activity-icon ${iconClass}"><i class="fas ${icon}"></i></div>
+                        <div class="activity-details">
+                            <p>${detailsText}</p>
+                            <small>${new Date(log.timestamp).toLocaleString()}</small>
+                        </div>`;
+                    recentActivityList.appendChild(li);
+                });
+            }
+
+            // ---------- APPROVE ITEM (update Supabase) ----------
+            async function handleApproval(itemId) {
+                const item = inventory.find(i => i.id === itemId);
+                if (!item) return;
+
+                try {
+                    const { error } = await supabase
+                        .from('inventory')
+                        .update({
+                            status: 'available',
+                            district: 'mbarara',
+                            lastUpdate: new Date().toLocaleDateString()
+                        })
+                        .eq('id', itemId);
+                    if (error) throw error;
+
+                    await supabase
+                        .from('movement_logs')
+                        .insert([{
+                            item_id: itemId,
+                            action: 'approval_complete',
+                            details: 'Item return from field office approved by Admin.',
+                            user_email: loggedInUser?.email,
+                            timestamp: new Date().toISOString()
+                        }]);
+
+                    showNotification('Item approved.');
+                    await refreshAllData();
+                } catch (err) {
+                    console.error('Approval failed:', err);
+                    showNotification('Could not approve item.', true);
+                }
+            }
+
+            // ---------- DOWNLOAD CSV HELPER ----------
+            function downloadCSV(data, filename = 'export.csv') {
+                if (!data || data.length === 0) {
+                    alert('No data available.');
+                    return;
+                }
+                const replacer = (key, value) => value === null ? '' : value;
+                const header = Object.keys(data[0]);
+                let csv = data.map(row => header.map(fieldName => JSON.stringify(row[fieldName], replacer)).join(','));
+                csv.unshift(header.join(','));
+                csv = csv.join('\r\n');
+                const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+                const link = document.createElement('a');
+                const url = URL.createObjectURL(blob);
+                link.setAttribute('href', url);
+                link.setAttribute('download', filename);
+                link.style.visibility = 'hidden';
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+            }
+
+            // ---------- REFRESH ALL DATA (called on load and refresh) ----------
+            async function refreshAllData() {
+                const icon = refreshBtn.querySelector('i');
+                icon.classList.add('fa-spin');
+                await fetchAllData();
+                buildNotifications();
+                updateNotificationsUI();
+                renderStats();
+                renderApprovalQueue(approvalSearchInput.value.toLowerCase());
+                renderIncidentReports();
+                renderDistrictCards();
+                renderRecentActivity();
+                icon.classList.remove('fa-spin');
+            }
+
+            // ---------- EVENT LISTENERS ----------
+            function setupEventListeners() {
+                logoutBtn.addEventListener('click', () => {
+                    sessionStorage.removeItem('loggedInUser');
+                    window.location.href = 'login.html';
+                });
+
+                refreshBtn.addEventListener('click', refreshAllData);
+
+                // Notification dropdown toggle
+                notificationBtn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    notificationDropdown.style.display = notificationDropdown.style.display === 'block' ? 'none' : 'block';
+                });
+
+                // Close dropdown when clicking outside
+                document.addEventListener('click', (e) => {
+                    if (!notificationDropdown.contains(e.target) && !notificationBtn.contains(e.target)) {
+                        notificationDropdown.style.display = 'none';
+                    }
+                });
+
+                // Clear all notifications
+                clearNotificationsBtn.addEventListener('click', () => {
+                    if (notifications.length > 0 && confirm('Clear all notifications?')) {
+                        notifications = [];
+                        updateNotificationsUI();
+                    }
+                });
+
+                // Click on a notification
+                notificationList.addEventListener('click', (e) => {
+                    const item = e.target.closest('.notification-item');
+                    if (!item) return;
+
+                    const notifId = item.dataset.id;
+                    if (notifId && item.classList.contains('unread')) {
+                        markNotificationRead(notifId);
+                    }
+
+                    const type = item.dataset.type;
+                    const itemId = item.dataset.itemId;
+                    if (!type || !itemId) return;
+
+                    // Small delay to allow dropdown to close after click
+                    setTimeout(() => { notificationDropdown.style.display = 'none'; }, 200);
+
+                    if (type === 'approval') {
+                        const card = document.getElementById('approval-card');
+                        if (card && card.style.display !== 'none') {
+                            card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                            card.style.transition = 'box-shadow 0.3s ease-in-out';
+                            card.style.boxShadow = '0 0 0 3px var(--info)';
+                            setTimeout(() => { card.style.boxShadow = ''; }, 2000);
+                        }
+                    } else if (type === 'incident') {
+                        window.location.href = `inventory.html?highlight=${itemId}`;
+                    }
+                });
+
+                // Approval search
+                approvalSearchInput.addEventListener('input', () => {
+                    renderApprovalQueue(approvalSearchInput.value.toLowerCase());
+                });
+
+                // Approval buttons (delegation)
+                approvalListContainer.addEventListener('click', async (e) => {
+                    const btn = e.target.closest('.approve-btn');
+                    if (btn) {
+                        const itemId = btn.dataset.itemId;
+                        await handleApproval(itemId);
+                    }
+                });
+
+                // Modal for all districts
+                viewAllDistrictsBtn.addEventListener('click', () => {
+                    districtModal.style.display = 'flex';
+                });
+                modalClose.addEventListener('click', () => {
+                    districtModal.style.display = 'none';
+                });
+                window.addEventListener('click', (e) => {
+                    if (e.target === districtModal) districtModal.style.display = 'none';
+                });
+
+                // Download buttons (delegation)
+                document.querySelector('.main-content').addEventListener('click', (e) => {
+                    const btn = e.target.closest('.card-download-btn');
+                    if (!btn) return;
+
+                    const type = btn.dataset.downloadType;
+                    switch (type) {
+                        case 'type': {
+                            const itemType = btn.dataset.type;
+                            const data = inventory.filter(item => (item.category || item.type || '').toLowerCase() === itemType.toLowerCase());
+                            downloadCSV(data, `inventory_${itemType}.csv`);
+                            break;
+                        }
+                        case 'district': {
+                            const districtName = btn.dataset.districtName;
+                            const data = inventory.filter(item => item.district && item.district.toLowerCase() === districtName.toLowerCase());
+                            downloadCSV(data, `inventory_${districtName}.csv`);
+                            break;
+                        }
+                        case 'pending': {
+                            const data = inventory.filter(item => item.status === 'pending-approval');
+                            downloadCSV(data, 'pending_approval_items.csv');
+                            break;
+                        }
+                        case 'incidents': {
+                            const incidentLogs = movementLogs.filter(log => log.action === 'incident_report');
+                            const data = incidentLogs.map(log => ({
+                                timestamp: log.timestamp,
+                                itemId: log.item_id,
+                                details: log.details
+                            }));
+                            downloadCSV(data, 'incident_reports.csv');
+                            break;
+                        }
+                        case 'all_districts_summary': {
+                            const districtsData = calculateAllDistrictInventories().map(d => ({
+                                district: d.name,
+                                total_items: d.total,
+                                supervisor: d.supervisor,
+                                breakdown: Object.entries(d.breakdown).map(([k, v]) => `${k}: ${v}`).join(' | ')
+                            }));
+                            downloadCSV(districtsData, 'district_inventory_summary.csv');
+                            break;
+                        }
+                        case 'activity': {
+                            const data = movementLogs.slice(0, 50);
+                            downloadCSV(data, 'recent_activity.csv');
+                            break;
+                        }
+                    }
+                });
+            }
+
+            // ---------- INITIALIZATION ----------
+            (async function init() {
+                setupUserUI();
+                await refreshAllData();
+                setupEventListeners();
+            })();
+        })();
+    </script>
+</body>
+</html>
